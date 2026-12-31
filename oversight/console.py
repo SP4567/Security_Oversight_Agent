@@ -2,37 +2,14 @@ import secrets
 from typing import Tuple
 
 
-def build_console_html() -> Tuple[str, str]:
-    """Return (html_body, csp_header_value) for the production reviewer console.
-
-    Security invariants:
-    - Zero external CDNs, fonts, or third-party scripts.
-    - Random per-response CSP nonce on the sole inline script block.
-    - Strict CSP: frame-ancestors 'none', base-uri 'none', form-action 'none'.
-    - Reviewer token is kept strictly in JS memory (never cookies/localStorage/sessionStorage).
-    - All API-sourced values are rendered via DOM textContent (never innerHTML).
-    """
-    script_nonce = secrets.token_urlsafe(18)
-    style_nonce = secrets.token_urlsafe(18)
-    csp = (
-        f"default-src 'self'; "
-        f"script-src 'nonce-{script_nonce}'; "
-        f"style-src 'nonce-{style_nonce}'; "
-        f"connect-src 'self'; "
-        f"img-src 'none'; "
-        f"object-src 'none'; "
-        f"base-uri 'none'; "
-        f"form-action 'none'; "
-        f"frame-ancestors 'none'"
-    )
-    html = f"""<!doctype html>
+_CONSOLE_TEMPLATE = """<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Security Oversight — Control Plane</title>
-  <style nonce="{style_nonce}">
-    :root {{
+  <style nonce="__STYLE_NONCE__">
+    :root {
       color-scheme: dark;
       --bg: #080c13;
       --bg-elev: #0d131d;
@@ -53,37 +30,37 @@ def build_console_html() -> Tuple[str, str]:
       --danger-soft: rgba(239, 68, 68, 0.14);
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    }}
-    * {{ box-sizing: border-box; }}
-    html, body {{ height: 100%; }}
-    body {{
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
       margin: 0;
       font-family: var(--sans);
       background: radial-gradient(circle at top right, #111a2b 0%, var(--bg) 52%);
       color: var(--text);
       font-size: 14px;
       line-height: 1.5;
-    }}
-    button, input, select, textarea {{
+    }
+    button, input, select, textarea {
       font: inherit;
       color: var(--text);
-    }}
-    .hidden {{ display: none !important; }}
-    .mono {{ font-family: var(--mono); }}
-    .m0 {{ margin: 0; }}
-    .mt0 {{ margin-top: 0; }}
-    .mb-xs {{ margin-bottom: 0.45rem; }}
-    .mb-sm {{ margin-bottom: 0.5rem; }}
-    .mb-md {{ margin-bottom: 0.75rem; }}
-    .mb-lg {{ margin-bottom: 1rem; }}
-    .select-sm {{ padding: 0.42rem 0.6rem; font-size: 0.8rem; }}
-    .flex-between {{ display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; flex-wrap: wrap; }}
-    .flex-between-center {{ display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }}
-    .tool-heading {{ margin: 0; font-size: 1.15rem; }}
-    .reason-text {{ margin: 0.3rem 0 0.6rem; }}
-    .goal-text {{ margin: 0.3rem 0 0; }}
-    .soft-text {{ margin: 0.3rem 0 0; color: var(--text-soft); }}
-    .confirm-bar {{
+    }
+    .hidden { display: none !important; }
+    .mono { font-family: var(--mono); }
+    .m0 { margin: 0; }
+    .mt0 { margin-top: 0; }
+    .mb-xs { margin-bottom: 0.45rem; }
+    .mb-sm { margin-bottom: 0.5rem; }
+    .mb-md { margin-bottom: 0.75rem; }
+    .mb-lg { margin-bottom: 1rem; }
+    .select-sm { padding: 0.42rem 0.6rem; font-size: 0.8rem; }
+    .flex-between { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; flex-wrap: wrap; }
+    .flex-between-center { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+    .tool-heading { margin: 0; font-size: 1.15rem; }
+    .reason-text { margin: 0.3rem 0 0.6rem; }
+    .goal-text { margin: 0.3rem 0 0; }
+    .soft-text { margin: 0.3rem 0 0; color: var(--text-soft); }
+    .confirm-bar {
       margin-top: 0.65rem;
       padding: 0.75rem 0.9rem;
       border-radius: 8px;
@@ -94,19 +71,19 @@ def build_console_html() -> Tuple[str, str]:
       align-items: center;
       gap: 0.75rem;
       flex-wrap: wrap;
-    }}
-    .confirm-bar strong {{ color: #fde68a; font-size: 0.83rem; }}
-    .confirm-actions {{ display: flex; gap: 0.5rem; }}
+    }
+    .confirm-bar strong { color: #fde68a; font-size: 0.83rem; }
+    .confirm-actions { display: flex; gap: 0.5rem; }
 
     /* ---- Login ---- */
-    .login-wrap {{
+    .login-wrap {
       min-height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 1.5rem;
-    }}
-    .login-card {{
+    }
+    .login-card {
       width: 100%;
       max-width: 440px;
       background: var(--panel);
@@ -114,8 +91,8 @@ def build_console_html() -> Tuple[str, str]:
       border-radius: 16px;
       padding: 2rem;
       box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
-    }}
-    .brand-mark {{
+    }
+    .brand-mark {
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -126,23 +103,23 @@ def build_console_html() -> Tuple[str, str]:
       border: 1px solid rgba(59, 130, 246, 0.35);
       color: #60a5fa;
       flex-shrink: 0;
-    }}
-    .login-title {{
+    }
+    .login-title {
       display: flex;
       align-items: center;
       gap: 0.85rem;
       margin-bottom: 1.25rem;
-    }}
-    .login-title h1 {{ margin: 0; font-size: 1.25rem; letter-spacing: -0.01em; }}
-    .login-title p {{ margin: 0; color: var(--muted); font-size: 0.82rem; }}
-    .field-label {{
+    }
+    .login-title h1 { margin: 0; font-size: 1.25rem; letter-spacing: -0.01em; }
+    .login-title p { margin: 0; color: var(--muted); font-size: 0.82rem; }
+    .field-label {
       display: block;
       font-size: 0.8rem;
       font-weight: 600;
       color: var(--text-soft);
       margin-bottom: 0.45rem;
-    }}
-    .input {{
+    }
+    .input {
       width: 100%;
       background: var(--bg-elev);
       border: 1px solid var(--border);
@@ -150,12 +127,12 @@ def build_console_html() -> Tuple[str, str]:
       padding: 0.62rem 0.85rem;
       outline: none;
       transition: border-color 0.15s, box-shadow 0.15s;
-    }}
-    .input:focus {{
+    }
+    .input:focus {
       border-color: var(--accent);
       box-shadow: 0 0 0 3px var(--accent-soft);
-    }}
-    .btn {{
+    }
+    .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -168,27 +145,27 @@ def build_console_html() -> Tuple[str, str]:
       cursor: pointer;
       transition: background 0.15s, border-color 0.15s, opacity 0.15s;
       white-space: nowrap;
-    }}
-    .btn:disabled {{ opacity: 0.55; cursor: not-allowed; }}
-    .btn-primary {{ background: var(--accent); color: #fff; }}
-    .btn-primary:hover:not(:disabled) {{ background: #2563eb; }}
-    .btn-ghost {{
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: #2563eb; }
+    .btn-ghost {
       background: transparent;
       border-color: var(--border);
       color: var(--text-soft);
-    }}
-    .btn-ghost:hover:not(:disabled) {{
+    }
+    .btn-ghost:hover:not(:disabled) {
       background: var(--panel-hover);
       border-color: var(--border-strong);
       color: var(--text);
-    }}
-    .btn-approve {{ background: #15803d; border-color: #16a34a; color: #fff; }}
-    .btn-approve:hover:not(:disabled) {{ background: #16a34a; }}
-    .btn-deny {{ background: #b91c1c; border-color: #dc2626; color: #fff; }}
-    .btn-deny:hover:not(:disabled) {{ background: #dc2626; }}
-    .btn-xs {{ padding: 0.25rem 0.55rem; font-size: 0.75rem; border-radius: 6px; }}
-    .full {{ width: 100%; margin-top: 1rem; }}
-    .security-note {{
+    }
+    .btn-approve { background: #15803d; border-color: #16a34a; color: #fff; }
+    .btn-approve:hover:not(:disabled) { background: #16a34a; }
+    .btn-deny { background: #b91c1c; border-color: #dc2626; color: #fff; }
+    .btn-deny:hover:not(:disabled) { background: #dc2626; }
+    .btn-xs { padding: 0.25rem 0.55rem; font-size: 0.75rem; border-radius: 6px; }
+    .full { width: 100%; margin-top: 1rem; }
+    .security-note {
       margin-top: 1.25rem;
       padding: 0.75rem 0.85rem;
       border-radius: 8px;
@@ -196,8 +173,8 @@ def build_console_html() -> Tuple[str, str]:
       border: 1px solid var(--border);
       color: var(--muted);
       font-size: 0.78rem;
-    }}
-    .error-banner {{
+    }
+    .error-banner {
       margin-top: 0.85rem;
       padding: 0.65rem 0.85rem;
       border-radius: 8px;
@@ -205,33 +182,33 @@ def build_console_html() -> Tuple[str, str]:
       border: 1px solid rgba(239, 68, 68, 0.35);
       color: #fca5a5;
       font-size: 0.85rem;
-    }}
+    }
 
     /* ---- App Shell ---- */
-    .shell {{
+    .shell {
       display: grid;
       grid-template-columns: 244px minmax(0, 1fr);
       min-height: 100vh;
-    }}
-    .sidebar {{
+    }
+    .sidebar {
       background: var(--bg-elev);
       border-right: 1px solid var(--border);
       display: flex;
       flex-direction: column;
       padding: 1.1rem 0.85rem;
       gap: 1rem;
-    }}
-    .sidebar-brand {{
+    }
+    .sidebar-brand {
       display: flex;
       align-items: center;
       gap: 0.7rem;
       padding: 0.25rem 0.45rem 0.85rem;
       border-bottom: 1px solid var(--border);
-    }}
-    .sidebar-brand strong {{ display: block; font-size: 0.95rem; letter-spacing: -0.01em; }}
-    .sidebar-brand span {{ display: block; color: var(--muted); font-size: 0.72rem; }}
-    .nav {{ display: flex; flex-direction: column; gap: 0.25rem; }}
-    .nav-btn {{
+    }
+    .sidebar-brand strong { display: block; font-size: 0.95rem; letter-spacing: -0.01em; }
+    .sidebar-brand span { display: block; color: var(--muted); font-size: 0.72rem; }
+    .nav { display: flex; flex-direction: column; gap: 0.25rem; }
+    .nav-btn {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -247,16 +224,16 @@ def build_console_html() -> Tuple[str, str]:
       cursor: pointer;
       text-align: left;
       transition: background 0.12s, color 0.12s, border-color 0.12s;
-    }}
-    .nav-btn:hover {{ background: var(--panel); color: var(--text); }}
-    .nav-btn.active {{
+    }
+    .nav-btn:hover { background: var(--panel); color: var(--text); }
+    .nav-btn.active {
       background: var(--accent-soft);
       border-color: rgba(59, 130, 246, 0.3);
       color: #93c5fd;
       font-weight: 600;
-    }}
-    .nav-left {{ display: inline-flex; align-items: center; gap: 0.6rem; }}
-    .nav-pill {{
+    }
+    .nav-left { display: inline-flex; align-items: center; gap: 0.6rem; }
+    .nav-pill {
       font-size: 0.7rem;
       font-weight: 700;
       padding: 0.08rem 0.45rem;
@@ -264,42 +241,42 @@ def build_console_html() -> Tuple[str, str]:
       background: var(--warn-soft);
       color: #fbbf24;
       border: 1px solid rgba(245, 158, 11, 0.35);
-    }}
-    .dot {{
+    }
+    .dot {
       width: 8px;
       height: 8px;
       border-radius: 999px;
       background: var(--ok);
       display: inline-block;
       flex-shrink: 0;
-    }}
-    .dot.bad {{ background: var(--danger); }}
-    .dot.warn {{ background: var(--warn); }}
-    .sidebar-foot {{
+    }
+    .dot.bad { background: var(--danger); }
+    .dot.warn { background: var(--warn); }
+    .sidebar-foot {
       margin-top: auto;
       border-top: 1px solid var(--border);
       padding-top: 0.9rem;
       display: flex;
       flex-direction: column;
       gap: 0.65rem;
-    }}
-    .reviewer-card {{
+    }
+    .reviewer-card {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 0.6rem 0.75rem;
       font-size: 0.78rem;
-    }}
-    .reviewer-card strong {{ display: block; color: var(--text); word-break: break-word; }}
-    .reviewer-card span {{ color: var(--muted); word-break: break-word; }}
+    }
+    .reviewer-card strong { display: block; color: var(--text); word-break: break-word; }
+    .reviewer-card span { color: var(--muted); word-break: break-word; }
 
     /* ---- Main ---- */
-    .main {{
+    .main {
       display: flex;
       flex-direction: column;
       min-width: 0;
-    }}
-    .topbar {{
+    }
+    .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -311,32 +288,32 @@ def build_console_html() -> Tuple[str, str]:
       position: sticky;
       top: 0;
       z-index: 10;
-    }}
-    .topbar h2 {{ margin: 0; font-size: 1.1rem; letter-spacing: -0.01em; }}
-    .topbar-sub {{ color: var(--muted); font-size: 0.78rem; margin-top: 0.08rem; }}
-    .topbar-actions {{ display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }}
-    .kbd-hint {{
+    }
+    .topbar h2 { margin: 0; font-size: 1.1rem; letter-spacing: -0.01em; }
+    .topbar-sub { color: var(--muted); font-size: 0.78rem; margin-top: 0.08rem; }
+    .topbar-actions { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+    .kbd-hint {
       color: var(--muted);
       font-size: 0.74rem;
       padding: 0.25rem 0.55rem;
       border-radius: 6px;
       border: 1px solid var(--border);
       background: var(--bg-elev);
-    }}
-    .content {{
+    }
+    .content {
       padding: 1.25rem 1.5rem 2rem;
       max-width: 1400px;
       width: 100%;
-    }}
+    }
 
     /* ---- Cards / Badges ---- */
-    .card {{
+    .card {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 1.1rem 1.25rem;
-    }}
-    .card-title {{
+    }
+    .card-title {
       margin: 0 0 0.85rem;
       font-size: 0.92rem;
       font-weight: 650;
@@ -345,31 +322,31 @@ def build_console_html() -> Tuple[str, str]:
       align-items: center;
       justify-content: space-between;
       gap: 0.5rem;
-    }}
-    .kpi-grid {{
+    }
+    .kpi-grid {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 1rem;
       margin-bottom: 1rem;
-    }}
-    .kpi-label {{ color: var(--muted); font-size: 0.78rem; font-weight: 500; }}
-    .kpi-value {{
+    }
+    .kpi-label { color: var(--muted); font-size: 0.78rem; font-weight: 500; }
+    .kpi-value {
       font-size: 1.75rem;
       font-weight: 700;
       letter-spacing: -0.02em;
       margin: 0.25rem 0 0.15rem;
-    }}
-    .kpi-foot {{ font-size: 0.76rem; color: var(--muted); }}
-    .kpi-value.warn {{ color: #fbbf24; }}
-    .kpi-value.danger {{ color: #f87171; }}
-    .kpi-value.ok {{ color: #4ade80; }}
-    .grid-2 {{
+    }
+    .kpi-foot { font-size: 0.76rem; color: var(--muted); }
+    .kpi-value.warn { color: #fbbf24; }
+    .kpi-value.danger { color: #f87171; }
+    .kpi-value.ok { color: #4ade80; }
+    .grid-2 {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 1rem;
       margin-bottom: 1rem;
-    }}
-    .badge {{
+    }
+    .badge {
       display: inline-flex;
       align-items: center;
       gap: 0.3rem;
@@ -382,21 +359,21 @@ def build_console_html() -> Tuple[str, str]:
       border: 1px solid var(--border);
       background: var(--bg-elev);
       color: var(--text-soft);
-    }}
-    .badge.pending, .badge.ask, .badge.medium, .badge.high {{
+    }
+    .badge.pending, .badge.ask, .badge.medium, .badge.high {
       color: #fbbf24; background: var(--warn-soft); border-color: rgba(245, 158, 11, 0.35);
-    }}
-    .badge.approved, .badge.allow, .badge.consumed, .badge.succeeded, .badge.low, .badge.ok {{
+    }
+    .badge.approved, .badge.allow, .badge.consumed, .badge.succeeded, .badge.low, .badge.ok {
       color: #4ade80; background: var(--ok-soft); border-color: rgba(34, 197, 94, 0.35);
-    }}
-    .badge.denied, .badge.block, .badge.expired, .badge.failed, .badge.critical, .badge.bad {{
+    }
+    .badge.denied, .badge.block, .badge.expired, .badge.failed, .badge.critical, .badge.bad {
       color: #f87171; background: var(--danger-soft); border-color: rgba(239, 68, 68, 0.35);
-    }}
-    .badge.claimed, .badge.info {{
+    }
+    .badge.claimed, .badge.info {
       color: #93c5fd; background: var(--accent-soft); border-color: rgba(59, 130, 246, 0.35);
-    }}
-    .chips {{ display: flex; flex-wrap: wrap; gap: 0.4rem; }}
-    .chip {{
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .chip {
       font-family: var(--mono);
       font-size: 0.74rem;
       padding: 0.2rem 0.55rem;
@@ -404,15 +381,15 @@ def build_console_html() -> Tuple[str, str]:
       background: var(--bg-elev);
       border: 1px solid var(--border);
       color: var(--text-soft);
-    }}
-    .chip.danger {{ color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); background: var(--danger-soft); }}
-    .chip.ok {{ color: #86efac; border-color: rgba(34, 197, 94, 0.35); background: var(--ok-soft); }}
-    .chip.warn {{ color: #fcd34d; border-color: rgba(245, 158, 11, 0.35); background: var(--warn-soft); }}
+    }
+    .chip.danger { color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); background: var(--danger-soft); }
+    .chip.ok { color: #86efac; border-color: rgba(34, 197, 94, 0.35); background: var(--ok-soft); }
+    .chip.warn { color: #fcd34d; border-color: rgba(245, 158, 11, 0.35); background: var(--warn-soft); }
 
     /* ---- Progress bars ---- */
-    .bar-list {{ display: flex; flex-direction: column; gap: 0.7rem; }}
-    .bar-row-head {{ display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 0.25rem; color: var(--text-soft); }}
-    progress.bar-progress {{
+    .bar-list { display: flex; flex-direction: column; gap: 0.7rem; }
+    .bar-row-head { display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 0.25rem; color: var(--text-soft); }
+    progress.bar-progress {
       width: 100%;
       height: 8px;
       appearance: none;
@@ -422,28 +399,28 @@ def build_console_html() -> Tuple[str, str]:
       background: var(--bg-elev);
       overflow: hidden;
       display: block;
-    }}
-    progress.bar-progress::-webkit-progress-bar {{ background: var(--bg-elev); border-radius: 999px; }}
-    progress.bar-progress::-webkit-progress-value {{ background: var(--accent); border-radius: 999px; }}
-    progress.bar-progress::-moz-progress-bar {{ background: var(--accent); border-radius: 999px; }}
-    progress.bar-progress.warn::-webkit-progress-value {{ background: var(--warn); }}
-    progress.bar-progress.warn::-moz-progress-bar {{ background: var(--warn); }}
-    progress.bar-progress.ok::-webkit-progress-value {{ background: var(--ok); }}
-    progress.bar-progress.ok::-moz-progress-bar {{ background: var(--ok); }}
-    progress.bar-progress.danger::-webkit-progress-value {{ background: var(--danger); }}
-    progress.bar-progress.danger::-moz-progress-bar {{ background: var(--danger); }}
+    }
+    progress.bar-progress::-webkit-progress-bar { background: var(--bg-elev); border-radius: 999px; }
+    progress.bar-progress::-webkit-progress-value { background: var(--accent); border-radius: 999px; }
+    progress.bar-progress::-moz-progress-bar { background: var(--accent); border-radius: 999px; }
+    progress.bar-progress.warn::-webkit-progress-value { background: var(--warn); }
+    progress.bar-progress.warn::-moz-progress-bar { background: var(--warn); }
+    progress.bar-progress.ok::-webkit-progress-value { background: var(--ok); }
+    progress.bar-progress.ok::-moz-progress-bar { background: var(--ok); }
+    progress.bar-progress.danger::-webkit-progress-value { background: var(--danger); }
+    progress.bar-progress.danger::-moz-progress-bar { background: var(--danger); }
 
     /* ---- Approvals Master-Detail ---- */
-    .toolbar {{
+    .toolbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 0.75rem;
       flex-wrap: wrap;
       margin-bottom: 1rem;
-    }}
-    .tabs {{ display: flex; gap: 0.35rem; flex-wrap: wrap; }}
-    .tab-btn {{
+    }
+    .tabs { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+    .tab-btn {
       padding: 0.42rem 0.75rem;
       border-radius: 8px;
       background: var(--panel);
@@ -452,29 +429,29 @@ def build_console_html() -> Tuple[str, str]:
       font-size: 0.8rem;
       font-weight: 500;
       cursor: pointer;
-    }}
-    .tab-btn.active {{
+    }
+    .tab-btn.active {
       background: var(--accent-soft);
       border-color: rgba(59, 130, 246, 0.4);
       color: #93c5fd;
       font-weight: 600;
-    }}
-    .search-input {{ min-width: 240px; max-width: 340px; }}
-    .split-view {{
+    }
+    .search-input { min-width: 240px; max-width: 340px; }
+    .split-view {
       display: grid;
       grid-template-columns: 360px minmax(0, 1fr);
       gap: 1rem;
       align-items: start;
-    }}
-    .queue-list {{
+    }
+    .queue-list {
       display: flex;
       flex-direction: column;
       gap: 0.5rem;
       max-height: calc(100vh - 220px);
       overflow-y: auto;
       padding-right: 0.2rem;
-    }}
-    .queue-item {{
+    }
+    .queue-item {
       width: 100%;
       text-align: left;
       background: var(--panel);
@@ -483,26 +460,26 @@ def build_console_html() -> Tuple[str, str]:
       padding: 0.8rem 0.9rem;
       cursor: pointer;
       transition: background 0.12s, border-color 0.12s;
-    }}
-    .queue-item:hover {{ background: var(--panel-hover); border-color: var(--border-strong); }}
-    .queue-item.selected {{
+    }
+    .queue-item:hover { background: var(--panel-hover); border-color: var(--border-strong); }
+    .queue-item.selected {
       background: #152136;
       border-color: var(--accent);
       box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.35);
-    }}
-    .queue-top {{ display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }}
-    .queue-tool {{ font-weight: 650; font-size: 0.9rem; color: var(--text); word-break: break-word; }}
-    .queue-meta {{ color: var(--muted); font-size: 0.76rem; margin-top: 0.35rem; }}
-    .inspector {{ position: sticky; top: 76px; }}
-    .inspector-section {{ margin-top: 1rem; padding-top: 0.95rem; border-top: 1px solid var(--border); }}
-    .inspector-grid {{
+    }
+    .queue-top { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+    .queue-tool { font-weight: 650; font-size: 0.9rem; color: var(--text); word-break: break-word; }
+    .queue-meta { color: var(--muted); font-size: 0.76rem; margin-top: 0.35rem; }
+    .inspector { position: sticky; top: 76px; }
+    .inspector-section { margin-top: 1rem; padding-top: 0.95rem; border-top: 1px solid var(--border); }
+    .inspector-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 0.65rem 1rem;
       margin-top: 0.75rem;
-    }}
-    .kv-label {{ color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; }}
-    .kv-val {{
+    }
+    .kv-label { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .kv-val {
       font-size: 0.82rem;
       color: var(--text-soft);
       word-break: break-all;
@@ -510,8 +487,8 @@ def build_console_html() -> Tuple[str, str]:
       align-items: center;
       gap: 0.4rem;
       margin-top: 0.15rem;
-    }}
-    .alert-taint {{
+    }
+    .alert-taint {
       margin-top: 0.9rem;
       padding: 0.7rem 0.9rem;
       border-radius: 8px;
@@ -519,8 +496,8 @@ def build_console_html() -> Tuple[str, str]:
       border: 1px solid rgba(239, 68, 68, 0.4);
       color: #fecaca;
       font-size: 0.82rem;
-    }}
-    pre.code-box {{
+    }
+    pre.code-box {
       margin: 0.45rem 0 0;
       padding: 0.85rem;
       border-radius: 8px;
@@ -533,28 +510,28 @@ def build_console_html() -> Tuple[str, str]:
       white-space: pre-wrap;
       word-break: break-word;
       color: #dbeafe;
-    }}
-    .decision-bar {{
+    }
+    .decision-bar {
       display: flex;
       gap: 0.6rem;
       align-items: center;
       flex-wrap: wrap;
       margin-top: 0.6rem;
-    }}
-    .decision-bar input {{ flex: 1; min-width: 180px; }}
-    .empty-state {{
+    }
+    .decision-bar input { flex: 1; min-width: 180px; }
+    .empty-state {
       text-align: center;
       color: var(--muted);
       padding: 2.5rem 1rem;
       border: 1px dashed var(--border);
       border-radius: 10px;
       background: rgba(13, 19, 29, 0.45);
-    }}
+    }
 
     /* ---- Tables ---- */
-    .table-wrap {{ overflow-x: auto; }}
-    table {{ width: 100%; border-collapse: collapse; font-size: 0.82rem; }}
-    th {{
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th {
       text-align: left;
       padding: 0.6rem 0.7rem;
       font-size: 0.72rem;
@@ -563,15 +540,15 @@ def build_console_html() -> Tuple[str, str]:
       color: var(--muted);
       border-bottom: 1px solid var(--border);
       white-space: nowrap;
-    }}
-    td {{
+    }
+    td {
       padding: 0.62rem 0.7rem;
       border-bottom: 1px solid rgba(32, 44, 63, 0.65);
       color: var(--text-soft);
       vertical-align: top;
-    }}
-    tr:hover td {{ background: rgba(255, 255, 255, 0.02); }}
-    .integrity-banner {{
+    }
+    tr:hover td { background: rgba(255, 255, 255, 0.02); }
+    .integrity-banner {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -581,12 +558,12 @@ def build_console_html() -> Tuple[str, str]:
       margin-bottom: 1rem;
       border: 1px solid var(--border);
       background: var(--panel);
-    }}
-    .integrity-banner.valid {{ border-color: rgba(34, 197, 94, 0.35); background: var(--ok-soft); }}
-    .integrity-banner.broken {{ border-color: rgba(239, 68, 68, 0.45); background: var(--danger-soft); }}
+    }
+    .integrity-banner.valid { border-color: rgba(34, 197, 94, 0.35); background: var(--ok-soft); }
+    .integrity-banner.broken { border-color: rgba(239, 68, 68, 0.45); background: var(--danger-soft); }
 
     /* ---- Toasts ---- */
-    .toasts {{
+    .toasts {
       position: fixed;
       right: 1.25rem;
       bottom: 1.25rem;
@@ -595,8 +572,8 @@ def build_console_html() -> Tuple[str, str]:
       gap: 0.5rem;
       z-index: 100;
       max-width: 360px;
-    }}
-    .toast {{
+    }
+    .toast {
       padding: 0.7rem 0.95rem;
       border-radius: 8px;
       background: #172133;
@@ -604,20 +581,20 @@ def build_console_html() -> Tuple[str, str]:
       color: var(--text);
       font-size: 0.83rem;
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
-    }}
-    .toast.ok {{ border-color: rgba(34, 197, 94, 0.5); }}
-    .toast.err {{ border-color: rgba(239, 68, 68, 0.55); color: #fecaca; }}
+    }
+    .toast.ok { border-color: rgba(34, 197, 94, 0.5); }
+    .toast.err { border-color: rgba(239, 68, 68, 0.55); color: #fecaca; }
 
-    @media (max-width: 1100px) {{
-      .kpi-grid {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
-      .split-view {{ grid-template-columns: 1fr; }}
-      .inspector {{ position: static; }}
-    }}
-    @media (max-width: 820px) {{
-      .shell {{ grid-template-columns: 1fr; }}
-      .sidebar {{ border-right: none; border-bottom: 1px solid var(--border); }}
-      .grid-2 {{ grid-template-columns: 1fr; }}
-    }}
+    @media (max-width: 1100px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .split-view { grid-template-columns: 1fr; }
+      .inspector { position: static; }
+    }
+    @media (max-width: 820px) {
+      .shell { grid-template-columns: 1fr; }
+      .sidebar { border-right: none; border-bottom: 1px solid var(--border); }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
@@ -918,8 +895,8 @@ def build_console_html() -> Tuple[str, str]:
 
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
-  <script nonce="{script_nonce}">
-    (() => {{
+  <script nonce="__SCRIPT_NONCE__">
+    (() => {
       let activeToken = "";
       let activeView = "overview";
       let activeStatus = "pending";
@@ -941,45 +918,45 @@ def build_console_html() -> Tuple[str, str]:
       const reviewerScopesLabel = document.getElementById("reviewerScopesLabel");
       const autoRefreshSelect = document.getElementById("autoRefreshSelect");
 
-      const VIEW_META = {{
+      const VIEW_META = {
         overview: ["Overview", "Real-time oversight posture & approval health"],
         approvals: ["Approvals Queue", "Inspect redacted actions and issue single-use human authorizations"],
         audit: ["Audit Trail", "Tamper-evident SHA-256 hash-chained decision & lifecycle log"],
         policy: ["Policy & AI Judge", "Active deterministic controls and Nemotron 3.5 Lightning judge posture"],
-      }};
+      };
 
-      function el(tag, className, text) {{
+      function el(tag, className, text) {
         const node = document.createElement(tag);
         if (className) node.className = className;
         if (text !== undefined && text !== null) node.textContent = String(text);
         return node;
-      }}
+      }
 
-      function toast(message, kind = "info") {{
+      function toast(message, kind = "info") {
         const wrap = document.getElementById("toasts");
         const t = el("div", "toast " + kind, message);
         wrap.appendChild(t);
-        setTimeout(() => {{ t.remove(); }}, 3600);
-      }}
+        setTimeout(() => { t.remove(); }, 3600);
+      }
 
-      function showBanner(node, msg) {{
+      function showBanner(node, msg) {
         node.textContent = msg;
         node.classList.remove("hidden");
-      }}
+      }
 
-      function clearBanner(node) {{
+      function clearBanner(node) {
         node.textContent = "";
         node.classList.add("hidden");
-      }}
+      }
 
-      function formatTime(iso) {{
+      function formatTime(iso) {
         if (!iso) return "—";
         const d = new Date(iso);
         if (isNaN(d.getTime())) return iso;
         return d.toLocaleString();
-      }}
+      }
 
-      function timeLeftLabel(iso) {{
+      function timeLeftLabel(iso) {
         if (!iso) return "";
         const diffSec = Math.floor((new Date(iso).getTime() - Date.now()) / 1000);
         if (diffSec <= 0) return "expired";
@@ -987,77 +964,77 @@ def build_console_html() -> Tuple[str, str]:
         const mins = Math.floor(diffSec / 60);
         if (mins < 60) return mins + "m left";
         return Math.floor(mins / 60) + "h " + (mins % 60) + "m left";
-      }}
+      }
 
-      function shortHash(h) {{
+      function shortHash(h) {
         if (!h || typeof h !== "string") return "—";
         return h.slice(0, 12) + "…";
-      }}
+      }
 
-      async function copyText(text, label) {{
-        try {{
+      async function copyText(text, label) {
+        try {
           await navigator.clipboard.writeText(text);
           toast("Copied " + label, "ok");
-        }} catch (_) {{
+        } catch (_) {
           toast("Clipboard unavailable", "err");
-        }}
-      }}
+        }
+      }
 
-      async function api(path, options = {{}}) {{
-        const headers = Object.assign({{}}, options.headers || {{}}, {{
+      async function api(path, options = {}) {
+        const headers = Object.assign({}, options.headers || {}, {
           Authorization: "Bearer " + activeToken,
-        }});
-        const res = await fetch(path, Object.assign({{}}, options, {{ headers }}));
+        });
+        const res = await fetch(path, Object.assign({}, options, { headers }));
         let data = null;
-        try {{ data = await res.json(); }} catch (_) {{}}
-        if (!res.ok) {{
+        try { data = await res.json(); } catch (_) {}
+        if (!res.ok) {
           const detail = data && data.detail ? String(data.detail) : ("HTTP " + res.status);
           throw new Error(detail);
-        }}
+        }
         return data;
-      }}
+      }
 
-      function switchView(view) {{
+      function switchView(view) {
         activeView = view;
-        for (const btn of document.querySelectorAll(".nav-btn")) {{
+        for (const btn of document.querySelectorAll(".nav-btn")) {
           btn.classList.toggle("active", btn.dataset.view === view);
-        }}
-        for (const key of Object.keys(VIEW_META)) {{
+        }
+        for (const key of Object.keys(VIEW_META)) {
           document.getElementById("view-" + key).classList.toggle("hidden", key !== view);
-        }}
+        }
         viewTitle.textContent = VIEW_META[view][0];
         viewSubtitle.textContent = VIEW_META[view][1];
         refreshActiveView();
-      }}
+      }
 
-      function renderChips(container, items, variant, emptyLabel) {{
+      function renderChips(container, items, variant, emptyLabel) {
         container.textContent = "";
-        if (!Array.isArray(items) || items.length === 0) {{
+        if (!Array.isArray(items) || items.length === 0) {
           container.appendChild(el("span", "topbar-sub", emptyLabel || "None configured"));
           return;
-        }}
-        for (const item of items) {{
+        }
+        for (const item of items) {
           container.appendChild(el("span", "chip " + (variant || ""), item));
-        }}
-      }}
+        }
+      }
 
-      function renderAuditTable(container, events) {{
+      function renderAuditTable(container, events) {
         container.textContent = "";
-        if (!Array.isArray(events) || events.length === 0) {{
+        if (!Array.isArray(events) || events.length === 0) {
           container.appendChild(el("div", "empty-state", "No audit events recorded for your scope yet."));
           return;
-        }}
+        }
         const table = document.createElement("table");
         const thead = document.createElement("thead");
         const hr = document.createElement("tr");
-        for (const col of ["Time", "Event", "Outcome", "Tool", "Actor / Source", "Scope", "Hash"]) {{
+        for (const col of ["Time", "Event", "Outcome", "Tool", "Actor / Source", "Scope", "Hash"]) {
           hr.appendChild(el("th", "", col));
-        }}
+        }
         thead.appendChild(hr);
         table.appendChild(thead);
 
         const tbody = document.createElement("tbody");
-        for (const ev of events) {{
+        for (const ev of events) {
           const tr = document.createElement("tr");
           tr.appendChild(el("td", "mono", formatTime(ev.timestamp)));
           tr.appendChild(el("td", "", ev.event_type || "—"));
@@ -1080,12 +1057,12 @@ def build_console_html() -> Tuple[str, str]:
           tr.appendChild(hashCell);
 
           tbody.appendChild(tr);
-        }}
+        }
         table.appendChild(tbody);
         container.appendChild(table);
-      }}
+      }
 
-      async function loadOverview() {{
+      async function loadOverview() {
         const [overview, audit] = await Promise.all([
           api("/v1/overview"),
           api("/v1/audit?limit=8"),
@@ -1094,14 +1071,14 @@ def build_console_html() -> Tuple[str, str]:
         reviewerIdLabel.textContent = overview.reviewer_id || "reviewer";
         reviewerScopesLabel.textContent = "scopes: " + (overview.scopes || []).join(", ");
 
-        const counts = overview.approvals || {{}};
+        const counts = overview.approvals || {};
         const pendingCount = counts.pending || 0;
         document.getElementById("kpiPending").textContent = String(pendingCount);
         pendingPill.textContent = String(pendingCount);
         pendingPill.classList.toggle("hidden", pendingCount === 0);
 
-        const m = overview.metrics || {{}};
-        const dec = m.decisions || {{}};
+        const m = overview.metrics || {};
+        const dec = m.decisions || {};
         document.getElementById("kpiBlocked").textContent = String(dec.block || 0);
         document.getElementById("kpiAvgMs").textContent = "Avg latency: " + (m.avg_eval_ms || 0) + " ms";
         document.getElementById("kpiTotal").textContent = String(m.total_evaluations || 0);
@@ -1114,7 +1091,7 @@ def build_console_html() -> Tuple[str, str]:
         document.getElementById("kpiChainCount").textContent = (overview.audit ? overview.audit.verified_count : 0) + " verified records";
         chainDot.className = "dot " + (chainValid ? "" : "bad");
 
-        const judge = overview.ai_judge || {{}};
+        const judge = overview.ai_judge || {};
         const jBadge = document.getElementById("judgeStatusBadge");
         jBadge.textContent = judge.enabled ? "Enabled" : (judge.configured ? "Flag Off" : "Disabled");
         jBadge.className = "badge " + (judge.enabled ? "ok" : "warn");
@@ -1134,7 +1111,7 @@ def build_console_html() -> Tuple[str, str]:
           ["Denied", counts.denied || 0, "danger"],
           ["Expired", counts.expired || 0, "danger"],
         ];
-        for (const [label, val, cls] of barSpecs) {{
+        for (const [label, val, cls] of barSpecs) {
           const row = document.createElement("div");
           const head = el("div", "bar-row-head");
           head.appendChild(el("span", "", label));
@@ -1146,27 +1123,27 @@ def build_console_html() -> Tuple[str, str]:
           row.appendChild(head);
           row.appendChild(prog);
           barsWrap.appendChild(row);
-        }}
+        }
 
         renderAuditTable(document.getElementById("overviewAuditPreview"), audit.events || []);
-      }}
+      }
 
-      function getFilteredApprovals() {{
+      function getFilteredApprovals() {
         const q = document.getElementById("approvalSearch").value.trim().toLowerCase();
         if (!q) return approvalsCache;
         return approvalsCache.filter((item) =>
           [item.tool_name, item.action_type, item.agent_id, item.session_id, item.approval_id, item.scope_id]
             .some((v) => String(v || "").toLowerCase().includes(q))
         );
-      }}
+      }
 
-      function renderInspector(item) {{
+      function renderInspector(item) {
         const pane = document.getElementById("inspectorPane");
         pane.textContent = "";
-        if (!item) {{
+        if (!item) {
           pane.appendChild(el("div", "empty-state", "Select an approval request from the queue to inspect its redacted payload."));
           return;
-        }}
+        }
         const card = el("div", "card");
         const head = el("div", "flex-between");
         const titleWrap = el("div");
@@ -1181,11 +1158,11 @@ def build_console_html() -> Tuple[str, str]:
         head.appendChild(badges);
         card.appendChild(head);
 
-        if (Array.isArray(item.tainted_inputs) && item.tainted_inputs.length > 0) {{
+        if (Array.isArray(item.tainted_inputs) && item.tainted_inputs.length > 0) {
           card.appendChild(el("div", "alert-taint",
             "Tainted inputs detected in session: " + item.tainted_inputs.join(", ")
           ));
-        }}
+        }
 
         const grid = el("div", "inspector-grid");
         const kvPairs = [
@@ -1196,31 +1173,31 @@ def build_console_html() -> Tuple[str, str]:
           ["Created", formatTime(item.created_at), false],
           ["Expires", formatTime(item.expires_at) + " (" + timeLeftLabel(item.expires_at) + ")", false],
         ];
-        for (const [k, v, copyable] of kvPairs) {{
+        for (const [k, v, copyable] of kvPairs) {
           const cell = el("div");
           cell.appendChild(el("div", "kv-label", k));
           const valRow = el("div", "kv-val mono");
           valRow.appendChild(el("span", "", v || "—"));
-          if (copyable && v) {{
+          if (copyable && v) {
             const cp = el("button", "btn btn-ghost btn-xs", "Copy");
             cp.type = "button";
             cp.addEventListener("click", () => copyText(v, k));
             valRow.appendChild(cp);
-          }}
+          }
           cell.appendChild(valRow);
           grid.appendChild(cell);
-        }}
+        }
         card.appendChild(grid);
 
         const reasonSec = el("div", "inspector-section");
         reasonSec.appendChild(el("div", "kv-label", "Why Review Was Triggered"));
         const reasonP = el("p", "reason-text", item.reason || "—");
         reasonSec.appendChild(reasonP);
-        if (Array.isArray(item.matched_rules) && item.matched_rules.length > 0) {{
+        if (Array.isArray(item.matched_rules) && item.matched_rules.length > 0) {
           const ruleChips = el("div", "chips");
           for (const r of item.matched_rules) ruleChips.appendChild(el("span", "chip warn", r));
           reasonSec.appendChild(ruleChips);
-        }}
+        }
         card.appendChild(reasonSec);
 
         const goalSec = el("div", "inspector-section");
@@ -1242,7 +1219,7 @@ def build_console_html() -> Tuple[str, str]:
         card.appendChild(argsSec);
 
         const actSec = el("div", "inspector-section");
-        if (item.status === "pending") {{
+        if (item.status === "pending") {
           actSec.appendChild(el("div", "kv-label", "Human Decision (Single-Use Authorization)"));
           const bar = el("div", "decision-bar");
           const noteInput = el("input", "input");
@@ -1260,30 +1237,30 @@ def build_console_html() -> Tuple[str, str]:
           const confirmCancelBtn = el("button", "btn btn-ghost btn-xs", "Cancel");
           confirmCancelBtn.type = "button";
           let pendingChoice = null;
-          confirmCancelBtn.addEventListener("click", () => {{
+          confirmCancelBtn.addEventListener("click", () => {
             pendingChoice = null;
             confirmWrap.classList.add("hidden");
-          }});
-          confirmYesBtn.addEventListener("click", () => {{
+          });
+          confirmYesBtn.addEventListener("click", () => {
             if (pendingChoice) submitDecision(item.approval_id, pendingChoice, noteInput.value);
-          }});
+          });
           confirmActions.appendChild(confirmYesBtn);
           confirmActions.appendChild(confirmCancelBtn);
           confirmWrap.appendChild(confirmMsg);
           confirmWrap.appendChild(confirmActions);
 
-          function requestDecision(choice, forceConfirm) {{
+          function requestDecision(choice, forceConfirm) {
             const isHighRisk = item.risk_level === "high" || item.risk_level === "critical";
-            if (forceConfirm || isHighRisk) {{
+            if (forceConfirm || isHighRisk) {
               pendingChoice = choice;
               confirmMsg.textContent = "Confirm " + choice.toUpperCase() + " for " + item.tool_name + " (" + item.risk_level + " risk)?";
               confirmYesBtn.className = "btn btn-xs " + (choice === "approve" ? "btn-approve" : "btn-deny");
               confirmYesBtn.textContent = choice === "approve" ? "Confirm Approve" : "Confirm Deny";
               confirmWrap.classList.remove("hidden");
               return;
-            }}
+            }
             submitDecision(item.approval_id, choice, noteInput.value);
-          }}
+          }
 
           const approveBtn = el("button", "btn btn-approve", "Approve (A)");
           approveBtn.id = "approveActionBtn";
@@ -1300,7 +1277,7 @@ def build_console_html() -> Tuple[str, str]:
           actSec.appendChild(confirmWrap);
           card.dataset.requestDecision = "true";
           pane._requestDecision = requestDecision;
-        }} else {{
+        } else {
           pane._requestDecision = null;
           actSec.appendChild(el("div", "kv-label", "Decision Record"));
           const summary = item.reviewer_id
@@ -1308,25 +1285,25 @@ def build_console_html() -> Tuple[str, str]:
             : ("Current status: " + item.status);
           const p = el("p", "soft-text", summary);
           actSec.appendChild(p);
-        }}
+        }
         card.appendChild(actSec);
         pane.appendChild(card);
-      }}
+      }
 
-      function renderQueue() {{
+      function renderQueue() {
         const list = document.getElementById("queueList");
         const filtered = getFilteredApprovals();
         list.textContent = "";
-        if (filtered.length === 0) {{
+        if (filtered.length === 0) {
           list.appendChild(el("div", "empty-state", "No '" + activeStatus + "' approvals match."));
           selectedApprovalId = null;
           renderInspector(null);
           return;
-        }}
-        if (!filtered.some((i) => i.approval_id === selectedApprovalId)) {{
+        }
+        if (!filtered.some((i) => i.approval_id === selectedApprovalId)) {
           selectedApprovalId = filtered[0].approval_id;
-        }}
-        for (const item of filtered) {{
+        }
+        for (const item of filtered) {
           const btn = el("button", "queue-item" + (item.approval_id === selectedApprovalId ? " selected" : ""));
           btn.type = "button";
           const top = el("div", "queue-top");
@@ -1339,61 +1316,61 @@ def build_console_html() -> Tuple[str, str]:
           btn.appendChild(el("div", "queue-meta mono",
             timeLeftLabel(item.expires_at) + " · " + item.approval_id.slice(0, 8)
           ));
-          btn.addEventListener("click", () => {{
+          btn.addEventListener("click", () => {
             selectedApprovalId = item.approval_id;
             renderQueue();
-          }});
+          });
           list.appendChild(btn);
-        }}
+        }
         const selected = filtered.find((i) => i.approval_id === selectedApprovalId);
         renderInspector(selected);
-      }}
+      }
 
-      async function loadApprovals() {{
+      async function loadApprovals() {
         const data = await api("/v1/approvals?status=" + encodeURIComponent(activeStatus));
         approvalsCache = Array.isArray(data.approvals) ? data.approvals : [];
-        if (activeStatus === "pending") {{
+        if (activeStatus === "pending") {
           pendingPill.textContent = String(approvalsCache.length);
           pendingPill.classList.toggle("hidden", approvalsCache.length === 0);
-        }}
+        }
         renderQueue();
-      }}
+      }
 
-      async function submitDecision(approvalId, decision, note) {{
-        try {{
-          await api("/v1/approvals/" + encodeURIComponent(approvalId) + "/decide", {{
+      async function submitDecision(approvalId, decision, note) {
+        try {
+          await api("/v1/approvals/" + encodeURIComponent(approvalId) + "/decide", {
             method: "POST",
-            headers: {{ "Content-Type": "application/json" }},
-            body: JSON.stringify({{ decision, note: note || "" }}),
-          }});
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ decision, note: note || "" }),
+          });
           toast(decision === "approve" ? "Approved — provider can now claim single-use token." : "Action denied.", decision === "approve" ? "ok" : "info");
           await Promise.all([loadApprovals(), loadOverviewBadgeOnly()]);
-        }} catch (err) {{
+        } catch (err) {
           toast("Decision failed: " + err.message, "err");
-        }}
-      }}
+        }
+      }
 
-      async function loadOverviewBadgeOnly() {{
-        try {{
+      async function loadOverviewBadgeOnly() {
+        try {
           const overview = await api("/v1/overview");
           const p = (overview.approvals && overview.approvals.pending) || 0;
           pendingPill.textContent = String(p);
           pendingPill.classList.toggle("hidden", p === 0);
           const ok = Boolean(overview.audit && overview.audit.chain_valid);
           chainDot.className = "dot " + (ok ? "" : "bad");
-        }} catch (_) {{}}
-      }}
+        } catch (_) {}
+      }
 
-      function renderFilteredAudit() {{
+      function renderFilteredAudit() {
         const q = document.getElementById("auditSearch").value.trim().toLowerCase();
         const filtered = q
           ? auditCache.filter((ev) => JSON.stringify(ev).toLowerCase().includes(q))
           : auditCache;
         document.getElementById("auditCountLabel").textContent = filtered.length + " event(s)";
         renderAuditTable(document.getElementById("auditTableWrap"), filtered);
-      }}
+      }
 
-      async function loadAudit() {{
+      async function loadAudit() {
         const data = await api("/v1/audit?limit=100");
         auditCache = Array.isArray(data.events) ? data.events : [];
         const valid = Boolean(data.chain_valid);
@@ -1409,9 +1386,9 @@ def build_console_html() -> Tuple[str, str]:
         badge.textContent = valid ? "Verified" : "Tampered";
         chainDot.className = "dot " + (valid ? "" : "bad");
         renderFilteredAudit();
-      }}
+      }
 
-      async function loadPolicy() {{
+      async function loadPolicy() {
         const p = await api("/v1/policy/summary");
         document.getElementById("policyVersionBadge").textContent = "v" + (p.version || "—");
         document.getElementById("polMaxRpm").textContent = String(p.max_actions_per_minute);
@@ -1419,7 +1396,7 @@ def build_console_html() -> Tuple[str, str]:
         document.getElementById("polCmdPatterns").textContent = String(p.blocked_command_pattern_count);
         document.getElementById("polSecretPatterns").textContent = String(p.secret_pattern_count);
 
-        const judge = p.ai_judge || {{}};
+        const judge = p.ai_judge || {};
         const jb = document.getElementById("polJudgeBadge");
         jb.textContent = judge.enabled ? "Enabled" : (judge.configured ? "Flag Off" : "Disabled");
         jb.className = "badge " + (judge.enabled ? "ok" : "warn");
@@ -1438,10 +1415,10 @@ def build_console_html() -> Tuple[str, str]:
         const rw = document.getElementById("polRulesWrap");
         rw.textContent = "";
         const rules = Array.isArray(p.rules) ? p.rules : [];
-        if (rules.length === 0) {{
+        if (rules.length === 0) {
           rw.appendChild(el("div", "empty-state", "No custom policy rules configured."));
           return;
-        }}
+        }
         const table = document.createElement("table");
         const thead = document.createElement("thead");
         const hr = document.createElement("tr");
@@ -1449,7 +1426,7 @@ def build_console_html() -> Tuple[str, str]:
         thead.appendChild(hr);
         table.appendChild(thead);
         const tbody = document.createElement("tbody");
-        for (const r of rules) {{
+        for (const r of rules) {
           const tr = document.createElement("tr");
           tr.appendChild(el("td", "mono", r.name));
           const matchParts = [];
@@ -1461,72 +1438,72 @@ def build_console_html() -> Tuple[str, str]:
           tr.appendChild(dc);
           tr.appendChild(el("td", "", r.reason || "—"));
           tbody.appendChild(tr);
-        }}
+        }
         table.appendChild(tbody);
         rw.appendChild(table);
-      }}
+      }
 
-      async function refreshActiveView() {{
+      async function refreshActiveView() {
         if (!activeToken) return;
         clearBanner(globalError);
-        try {{
+        try {
           if (activeView === "overview") await loadOverview();
           else if (activeView === "approvals") await Promise.all([loadApprovals(), loadOverviewBadgeOnly()]);
           else if (activeView === "audit") await loadAudit();
           else if (activeView === "policy") await loadPolicy();
-        }} catch (err) {{
+        } catch (err) {
           showBanner(globalError, err.message);
-        }}
-      }}
+        }
+      }
 
-      function configureAutoRefresh() {{
-        if (refreshTimer) {{
+      function configureAutoRefresh() {
+        if (refreshTimer) {
           clearInterval(refreshTimer);
           refreshTimer = null;
-        }}
+        }
         const ms = Number(autoRefreshSelect.value || "0");
-        if (ms > 0 && activeToken) {{
+        if (ms > 0 && activeToken) {
           refreshTimer = setInterval(refreshActiveView, ms);
-        }}
-      }}
+        }
+      }
 
-      async function attemptSignIn() {{
+      async function attemptSignIn() {
         clearBanner(loginError);
         const candidate = tokenInput.value.trim();
-        if (candidate.length < 32) {{
+        if (candidate.length < 32) {
           showBanner(loginError, "Enter a valid reviewer bearer token (32+ chars) or JWT.");
           return;
-        }}
+        }
         activeToken = candidate;
         tokenInput.value = "";
-        try {{
+        try {
           await loadOverview();
           loginScreen.classList.add("hidden");
           appShell.classList.remove("hidden");
           configureAutoRefresh();
           toast("Connected to Security Oversight Control Plane", "ok");
-        }} catch (err) {{
+        } catch (err) {
           activeToken = "";
           showBanner(loginError, err.message);
-        }}
-      }}
+        }
+      }
 
       document.getElementById("signInBtn").addEventListener("click", attemptSignIn);
-      tokenInput.addEventListener("keydown", (e) => {{
+      tokenInput.addEventListener("keydown", (e) => {
         if (e.key === "Enter") attemptSignIn();
-      }});
+      });
 
-      document.getElementById("signOutBtn").addEventListener("click", () => {{
+      document.getElementById("signOutBtn").addEventListener("click", () => {
         activeToken = "";
         approvalsCache = [];
         auditCache = [];
         selectedApprovalId = null;
-        if (refreshTimer) {{ clearInterval(refreshTimer); refreshTimer = null; }}
+        if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
         appShell.classList.add("hidden");
         loginScreen.classList.remove("hidden");
         clearBanner(globalError);
         clearBanner(loginError);
-      }});
+      });
 
       document.getElementById("refreshBtn").addEventListener("click", refreshActiveView);
       document.getElementById("goAuditBtn").addEventListener("click", () => switchView("audit"));
@@ -1534,37 +1511,67 @@ def build_console_html() -> Tuple[str, str]:
       document.getElementById("approvalSearch").addEventListener("input", renderQueue);
       document.getElementById("auditSearch").addEventListener("input", renderFilteredAudit);
 
-      for (const btn of document.querySelectorAll(".nav-btn")) {{
+      for (const btn of document.querySelectorAll(".nav-btn")) {
         btn.addEventListener("click", () => switchView(btn.dataset.view));
-      }}
-      for (const tab of document.querySelectorAll(".tab-btn")) {{
-        tab.addEventListener("click", () => {{
+      }
+      for (const tab of document.querySelectorAll(".tab-btn")) {
+        tab.addEventListener("click", () => {
           activeStatus = tab.dataset.status;
-          for (const t of document.querySelectorAll(".tab-btn")) {{
+          for (const t of document.querySelectorAll(".tab-btn")) {
             t.classList.toggle("active", t === tab);
-          }}
+          }
           selectedApprovalId = null;
           refreshActiveView();
-        }});
-      }}
+        });
+      }
 
-      document.addEventListener("keydown", (e) => {{
+      document.addEventListener("keydown", (e) => {
         if (!activeToken) return;
         const tag = (e.target && e.target.tagName || "").toLowerCase();
         if (tag === "input" || tag === "textarea" || tag === "select") return;
         const key = e.key.toLowerCase();
-        if (key === "r") {{
+        if (key === "r") {
           refreshActiveView();
-        }} else if ((key === "a" || key === "d") && activeView === "approvals" && selectedApprovalId) {{
+        } else if ((key === "a" || key === "d") && activeView === "approvals" && selectedApprovalId) {
           const pane = document.getElementById("inspectorPane");
-          if (pane && typeof pane._requestDecision === "function") {{
+          if (pane && typeof pane._requestDecision === "function") {
             pane._requestDecision(key === "a" ? "approve" : "deny", true);
-          }}
-        }}
-      }});
-    }})();
+          }
+        }
+      });
+    })();
   </script>
 </body>
 </html>
 """
+
+
+def build_console_html() -> Tuple[str, str]:
+    """Return (html_body, csp_header_value) for the production reviewer console.
+
+    Security invariants:
+    - Zero external CDNs, fonts, or third-party scripts.
+    - Random per-response CSP nonce on the sole inline script block.
+    - Strict CSP: frame-ancestors 'none', base-uri 'none', form-action 'none'.
+    - Reviewer token is kept strictly in JS memory (never cookies/localStorage/sessionStorage).
+    - All API-sourced values are rendered via DOM textContent (never innerHTML).
+    """
+    script_nonce = secrets.token_urlsafe(18)
+    style_nonce = secrets.token_urlsafe(18)
+    csp = (
+        f"default-src 'self'; "
+        f"script-src 'nonce-{script_nonce}'; "
+        f"style-src 'nonce-{style_nonce}'; "
+        f"connect-src 'self'; "
+        f"img-src 'none'; "
+        f"object-src 'none'; "
+        f"base-uri 'none'; "
+        f"form-action 'none'; "
+        f"frame-ancestors 'none'"
+    )
+    html = (
+        _CONSOLE_TEMPLATE
+        .replace("__STYLE_NONCE__", style_nonce)
+        .replace("__SCRIPT_NONCE__", script_nonce)
+    )
     return html, csp
