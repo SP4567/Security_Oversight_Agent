@@ -203,6 +203,8 @@ def test_reviewer_overview_audit_and_policy_endpoints_scoped_and_protected(
     assert audit_data["verified_count"] == 1
     assert len(audit_data["events"]) == 1
     assert audit_data["events"][0]["scope_id"] == "team-a"
+    for hash_field in ("record_sha256", "prev_sha256", "arguments_sha256"):
+        assert hash_field not in audit_data["events"][0]
 
     # Spoofed/unissued action_id on /v1/outcomes must be rejected (404).
     spoof_outcome = client.post(
@@ -247,6 +249,8 @@ def test_reviewer_overview_audit_and_policy_endpoints_scoped_and_protected(
     assert "script-src 'nonce-" in csp
     assert 'style="' not in html_resp.text
     assert "confirmBar" in html_resp.text
+    assert "record_sha256" not in html_resp.text
+    assert "shortHash" not in html_resp.text
     assert "frame-ancestors 'none'" in csp
 
 

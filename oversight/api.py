@@ -709,7 +709,12 @@ def create_app(
         chain_valid, scoped_count = oversight.audit.cached_chain_status(
             scopes=reviewer.scopes
         )
-        events = oversight.audit.read_recent(reviewer.scopes, limit=limit)
+        raw_events = oversight.audit.read_recent(reviewer.scopes, limit=limit)
+        hidden_fields = ("record_sha256", "prev_sha256", "arguments_sha256")
+        events = [
+            {k: v for k, v in ev.items() if k not in hidden_fields}
+            for ev in raw_events
+        ]
         return {
             "chain_valid": chain_valid,
             "verified_count": scoped_count,

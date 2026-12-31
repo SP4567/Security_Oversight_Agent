@@ -966,11 +966,6 @@ _CONSOLE_TEMPLATE = """<!doctype html>
         return Math.floor(mins / 60) + "h " + (mins % 60) + "m left";
       }
 
-      function shortHash(h) {
-        if (!h || typeof h !== "string") return "—";
-        return h.slice(0, 12) + "…";
-      }
-
       async function copyText(text, label) {
         try {
           await navigator.clipboard.writeText(text);
@@ -1027,7 +1022,7 @@ _CONSOLE_TEMPLATE = """<!doctype html>
         const table = document.createElement("table");
         const thead = document.createElement("thead");
         const hr = document.createElement("tr");
-        for (const col of ["Time", "Event", "Outcome", "Tool", "Actor / Source", "Scope", "Hash"]) {
+        for (const col of ["Time", "Event", "Outcome", "Tool", "Actor / Source", "Scope"]) {
           hr.appendChild(el("th", "", col));
         }
         thead.appendChild(hr);
@@ -1047,14 +1042,6 @@ _CONSOLE_TEMPLATE = """<!doctype html>
           tr.appendChild(el("td", "mono", ev.tool_name || "—"));
           tr.appendChild(el("td", "", ev.evaluated_by || ev.actor_id || ev.agent_id || "—"));
           tr.appendChild(el("td", "mono", ev.scope_id || "—"));
-
-          const hashCell = document.createElement("td");
-          const hashBtn = el("button", "btn btn-ghost btn-xs mono", shortHash(ev.record_sha256));
-          hashBtn.type = "button";
-          hashBtn.title = ev.record_sha256 || "";
-          hashBtn.addEventListener("click", () => copyText(ev.record_sha256 || "", "record SHA-256"));
-          hashCell.appendChild(hashBtn);
-          tr.appendChild(hashCell);
 
           tbody.appendChild(tr);
         }
