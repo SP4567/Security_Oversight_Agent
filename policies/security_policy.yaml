@@ -1,0 +1,78 @@
+version: '2.0'
+
+# Tools that are strictly forbidden regardless of context.
+blocked_tools:
+  - 'drop_database'
+  - 'disable_firewall'
+
+# No tool is auto-approved until an operator explicitly allowlists a reviewed,
+# constrained provider action. Generic file reads are intentionally not allowed.
+allowed_tools: []
+
+# Provider-defined action types for business and non-coding integrations.
+high_risk_action_types:
+  - 'email_send'
+  - 'calendar_write'
+  - 'crm_write'
+  - 'financial_transaction'
+  - 'file_write'
+  - 'process_execution'
+  - 'external_request'
+  - 'agent_delegation'
+
+# These tools always require approval, irrespective of the judge's opinion.
+high_risk_tools:
+  - 'run_shell'
+  - 'send_email'
+  - 'http_post'
+  - 'delete_file'
+
+# Outbound tools and action types are subject to secret scanning, URL egress
+# checks, and Lethal Trifecta provenance checks.
+outbound_tools:
+  - 'http_post'
+  - 'send_email'
+
+outbound_action_types:
+  - 'external_request'
+  - 'email_send'
+  - 'financial_transaction'
+
+# Exact host matches only; no wildcard or subdomain inheritance.
+allowed_domains:
+  - 'api.github.com'
+  - 'pypi.org'
+  - 'internal.company.local'
+
+# Deterministic patterns are a deny list, not a proof of shell safety.
+blocked_command_patterns:
+  - "rm\\s+-rf\\s+/"
+  - "curl[^\\n]*\\|\\s*(sh|bash)"
+  - "wget[^\\n]*\\|\\s*(sh|bash)"
+  - "chmod\\s+777"
+  - "mkfs\\."
+  - ">(\\s*)/etc/"
+
+# Sensitive patterns that must never leave the environment in outbound payloads
+# or unredacted prompts to remote AI judges.
+secret_patterns:
+  - 'AKIA[0-9A-Z]{16}'
+  - 'sk-[a-zA-Z0-9_-]{20,}'
+  - 'sk_(?:live|test)_[a-zA-Z0-9]{16,}'
+  - 'gh[pousr]_[A-Za-z0-9]{20,}'
+  - 'xox[baprs]-[A-Za-z0-9-]{10,}'
+  - 'AIza[0-9A-Za-z_-]{35}'
+  - 'eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}'
+  - '-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----'
+  - "password\\s*[:=]\\s*['\"][^'\"]+['\"]"
+
+# Exact-match policy language. Rules can only block or require approval.
+rules:
+  - name: 'review_all_money_movement'
+    action_type: 'financial_transaction'
+    decision: 'ask'
+    reason: 'Financial transactions always require human approval.'
+
+# Rate limiting per tenant/workspace scope (and per agent) to stop runaway agents.
+max_actions_per_minute: 30
+max_artifacts_per_minute: 120

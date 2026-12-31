@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+.git
+.github
+.pytest_cache
+__pycache__
+*.py[cod]
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.jsonl
+tests
+demo_worker.py
+main.py
+README.md

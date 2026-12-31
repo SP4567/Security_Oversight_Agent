@@ -1,0 +1,42 @@
+name: Security Oversight CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest bandit pip-audit
+
+      - name: Bytecode compile check
+        run: python -m compileall -q oversight tests main.py demo_worker.py
+
+      - name: Validate security policy
+        run: python -m oversight.cli validate-policy policies/security_policy.yaml
+
+      - name: Run test and red-team eval suite
+        run: python -m pytest -v
+
+      - name: Static security scan (Bandit)
+        run: bandit -r oversight -ll
+
+      - name: Dependency vulnerability scan (pip-audit)
+        run: pip-audit -r requirements.txt

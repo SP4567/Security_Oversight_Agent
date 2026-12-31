@@ -1,0 +1,28 @@
+services:
+  oversight-sidecar:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: security-oversight-agent:local
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid,nodev
+    env_file:
+      - .env
+    environment:
+      SECURITY_OVERSIGHT_POLICY: /app/policies/security_policy.yaml
+      SECURITY_OVERSIGHT_STATE_DB: /var/lib/oversight/state.sqlite3
+      SECURITY_OVERSIGHT_AUDIT_LOG: /var/lib/oversight/audit.jsonl
+    ports:
+      # Bind only to loopback; terminate TLS at a private reverse proxy.
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - oversight_data:/var/lib/oversight
+
+volumes:
+  oversight_data:
