@@ -297,17 +297,16 @@ class PostgresProvenanceStore:
         normalized_refs = [r.strip() for r in referenced_artifacts if r.strip()]
         if not normalized_refs:
             return []
-        placeholders = ",".join("%s" for _ in normalized_refs)
         with self._connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
-                    f"""
+                    """
                     SELECT artifact_id
                     FROM artifact_provenance
                     WHERE scope_id = %s AND trust_level = %s
-                        AND artifact_id IN ({placeholders})
+                        AND artifact_id = ANY(%s)
                     """,
-                    (scope_id.strip(), TrustLevel.UNTRUSTED.value, *normalized_refs),
+                    (scope_id.strip(), TrustLevel.UNTRUSTED.value, normalized_refs),
                 )
                 tainted = {row[0] for row in cur.fetchall()}
         return [ref for ref in normalized_refs if ref in tainted]
@@ -339,16 +338,15 @@ class PostgresProvenanceStore:
                 state = cur.fetchone()
                 sensitive_ref = None
                 if normalized_refs:
-                    placeholders = ",".join("%s" for _ in normalized_refs)
                     cur.execute(
-                        f"""
+                        """
                         SELECT 1
                         FROM artifact_provenance
                         WHERE scope_id = %s AND contains_sensitive_data = TRUE
-                            AND artifact_id IN ({placeholders})
+                            AND artifact_id = ANY(%s)
                         LIMIT 1
                         """,
-                        (normalized_scope, *normalized_refs),
+                        (normalized_scope, normalized_refs),
                     )
                     sensitive_ref = cur.fetchone()
 
@@ -547,9 +545,8 @@ class PostgresApprovalStore:
             return []
         now = self._clock()
         bounded = max(1, min(limit, 100))
-        placeholders = ",".join("%s" for _ in scopes)
-        params: List[Any] = list(scopes)
-        sql = f"SELECT * FROM approval_requests WHERE scope_id IN ({placeholders})"
+        params: List[Any] = [list(scopes)]
+        sql = "SELECT * FROM approval_requests WHERE scope_id = ANY(%s)"
         if status == "expired":
             sql += " AND status IN ('pending', 'approved', 'claimed') AND expires_at <= %s"
             params.append(now)
@@ -571,12 +568,11 @@ class PostgresApprovalStore:
         if not scopes:
             raise ApprovalNotFoundError("Approval request not found.")
         now = self._clock()
-        placeholders = ",".join("%s" for _ in scopes)
         with self._connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
-                    f"SELECT * FROM approval_requests WHERE approval_id = %s AND scope_id IN ({placeholders})",
-                    (approval_id, *scopes),
+                    "SELECT * FROM approval_requests WHERE approval_id = %s AND scope_id = ANY(%s)",
+                    (approval_id, list(scopes)),
                 )
                 row = cur.fetchone()
                 if row is None:
@@ -599,24 +595,24 @@ class PostgresApprovalStore:
         now = self._clock()
         new_status = "approved" if decision == "approve" else "denied"
         redacted_note = str(self._redactor(note))[:1024]
-        placeholders = ",".join("%s" for _ in scopes)
+        scope_list = list(scopes)
         with self._connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
-                    f"""
+                    """
                     UPDATE approval_requests
                     SET status = %s, decided_at = %s, reviewer_id = %s, reviewer_note = %s
-                    WHERE approval_id = %s AND scope_id IN ({placeholders})
+                    WHERE approval_id = %s AND scope_id = ANY(%s)
                         AND status = 'pending' AND expires_at > %s
                     RETURNING *
                     """,
-                    (new_status, now, reviewer_id, redacted_note, approval_id, *scopes, now),
+                    (new_status, now, reviewer_id, redacted_note, approval_id, scope_list, now),
                 )
                 row = cur.fetchone()
                 if row is None:
                     cur.execute(
-                        f"SELECT status FROM approval_requests WHERE approval_id = %s AND scope_id IN ({placeholders})",
-                        (approval_id, *scopes),
+                        "SELECT status FROM approval_requests WHERE approval_id = %s AND scope_id = ANY(%s)",
+                        (approval_id, scope_list),
                     )
                     existing = cur.fetchone()
                     if existing is None:

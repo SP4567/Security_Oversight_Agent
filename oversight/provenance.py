@@ -1,4 +1,5 @@
 from contextlib import contextmanager
+import json
 import sqlite3
 from pathlib import Path
 from typing import Iterator, List, Optional
@@ -142,15 +143,19 @@ class ProvenanceTracker:
         normalized_refs = [ref.strip() for ref in referenced_artifacts if ref.strip()]
         if not normalized_refs:
             return []
-        placeholders = ",".join("?" for _ in normalized_refs)
         with self._connection() as connection:
             rows = connection.execute(
-                f"""
+                """
                 SELECT artifact_id
                 FROM artifact_provenance
-                WHERE scope_id = ? AND trust_level = ? AND artifact_id IN ({placeholders})
+                WHERE scope_id = ? AND trust_level = ?
+                    AND artifact_id IN (SELECT value FROM json_each(?))
                 """,
-                (scope_id.strip(), TrustLevel.UNTRUSTED.value, *normalized_refs),
+                (
+                    scope_id.strip(),
+                    TrustLevel.UNTRUSTED.value,
+                    json.dumps(normalized_refs),
+                ),
             ).fetchall()
         tainted = {row["artifact_id"] for row in rows}
         return [artifact for artifact in normalized_refs if artifact in tainted]
@@ -186,16 +191,15 @@ class ProvenanceTracker:
             ).fetchone()
             sensitive_reference = None
             if normalized_refs:
-                placeholders = ",".join("?" for _ in normalized_refs)
                 sensitive_reference = connection.execute(
-                    f"""
+                    """
                     SELECT 1
                     FROM artifact_provenance
                     WHERE scope_id = ? AND contains_sensitive_data = 1
-                        AND artifact_id IN ({placeholders})
+                        AND artifact_id IN (SELECT value FROM json_each(?))
                     LIMIT 1
                     """,
-                    (normalized_scope, *normalized_refs),
+                    (normalized_scope, json.dumps(normalized_refs)),
                 ).fetchone()
 
         has_sensitive_data = bool(state and state["read_sensitive_data"]) or bool(

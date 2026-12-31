@@ -231,11 +231,10 @@ class ApprovalStore:
             return []
         bounded_limit = max(1, min(limit, 100))
         now = self._clock()
-        placeholders = ",".join("?" for _ in scopes)
-        params: List[Any] = list(scopes)
-        query = f"""
+        params: List[Any] = [json.dumps(list(scopes))]
+        query = """
             SELECT * FROM approval_requests
-            WHERE scope_id IN ({placeholders})
+            WHERE scope_id IN (SELECT value FROM json_each(?))
         """
         if status == "expired":
             query += " AND status IN ('pending', 'approved', 'claimed') AND expires_at <= ?"
@@ -257,14 +256,13 @@ class ApprovalStore:
         if not scopes:
             raise ApprovalNotFoundError("Approval request not found.")
         now = self._clock()
-        placeholders = ",".join("?" for _ in scopes)
         with self._connection() as connection:
             row = connection.execute(
-                f"""
+                """
                 SELECT * FROM approval_requests
-                WHERE approval_id = ? AND scope_id IN ({placeholders})
+                WHERE approval_id = ? AND scope_id IN (SELECT value FROM json_each(?))
                 """,
-                (approval_id, *scopes),
+                (approval_id, json.dumps(list(scopes))),
             ).fetchone()
         if row is None:
             raise ApprovalNotFoundError("Approval request not found.")
@@ -285,15 +283,14 @@ class ApprovalStore:
         new_status = "approved" if decision == "approve" else "denied"
         redacted_note = str(self._redactor(note))[:1024]
         now = self._clock()
-        placeholders = ",".join("?" for _ in scopes)
 
         with self._connection() as connection:
             row = connection.execute(
-                f"""
+                """
                 SELECT * FROM approval_requests
-                WHERE approval_id = ? AND scope_id IN ({placeholders})
+                WHERE approval_id = ? AND scope_id IN (SELECT value FROM json_each(?))
                 """,
-                (approval_id, *scopes),
+                (approval_id, json.dumps(list(scopes))),
             ).fetchone()
             if row is None:
                 raise ApprovalNotFoundError("Approval request not found.")
