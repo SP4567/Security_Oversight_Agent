@@ -20,7 +20,6 @@ from .approvals import (
     ApprovalNotFoundError,
     InvalidApprovalTokenError,
 )
-from .audit import verify_audit_chain
 from .auth import AuthenticatedClaims, JWTAuthenticator, JWTAuthError
 from .backends import (
     PostgresApprovalStore,
@@ -707,11 +706,13 @@ def create_app(
         limit: int = Query(default=50, ge=1, le=200),
         reviewer: ReviewerPrincipal = Depends(authorize_reviewer),
     ) -> dict:
-        chain_valid, verified_count = verify_audit_chain(str(oversight.audit.log_path))
+        chain_valid, scoped_count = oversight.audit.cached_chain_status(
+            scopes=reviewer.scopes
+        )
         events = oversight.audit.read_recent(reviewer.scopes, limit=limit)
         return {
             "chain_valid": chain_valid,
-            "verified_count": verified_count,
+            "verified_count": scoped_count,
             "events": events,
         }
 
@@ -753,7 +754,9 @@ def create_app(
     def reviewer_overview(
         reviewer: ReviewerPrincipal = Depends(authorize_reviewer),
     ) -> dict:
-        chain_valid, verified_count = verify_audit_chain(str(oversight.audit.log_path))
+        chain_valid, scoped_count = oversight.audit.cached_chain_status(
+            scopes=reviewer.scopes
+        )
         status_counts: Dict[str, int] = {}
         for status_key in (
             "pending",
@@ -774,7 +777,7 @@ def create_app(
             "approvals": status_counts,
             "audit": {
                 "chain_valid": chain_valid,
-                "verified_count": verified_count,
+                "verified_count": scoped_count,
             },
             "ai_judge": oversight.judge.status(),
             "metrics": metrics.snapshot(),
@@ -785,6 +788,11 @@ def create_app(
         outcome: ExecutionOutcomeRequest,
         authorized_scope: str = Depends(authorize_scope),
     ) -> dict:
+        if not oversight.audit.has_issued_action(authorized_scope, outcome.action_id):
+            raise HTTPException(
+                status_code=404,
+                detail="Unknown action_id for the authenticated scope.",
+            )
         redacted_error = str(oversight.rules.redact_secrets(outcome.error_summary))[
             :1024
         ]

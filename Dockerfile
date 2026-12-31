@@ -1,9 +1,12 @@
 # syntax=docker/dockerfile:1.7
 
+# In release pipelines, pin python:3.11-slim to an immutable @sha256:... digest
+# and install from a hash-pinned lockfile (pip install --require-hashes).
 FROM python:3.11-slim AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    PYTHONHASHSEED=random \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
@@ -17,6 +20,7 @@ FROM python:3.11-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    PYTHONHASHSEED=random \
     PATH="/opt/venv/bin:$PATH" \
     SECURITY_OVERSIGHT_POLICY=/app/policies/security_policy.yaml \
     SECURITY_OVERSIGHT_STATE_DB=/var/lib/oversight/state.sqlite3 \

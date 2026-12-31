@@ -195,19 +195,34 @@ def test_reviewer_overview_audit_and_policy_endpoints_scoped_and_protected(
             == 403
         )
 
-    # Audit returns only team-a events (strict cross-tenant isolation).
+    # Audit returns only team-a events AND scoped count (no cross-tenant volume leak).
     audit_resp = client.get("/v1/audit", headers={"Authorization": f"Bearer {REV_A}"})
     assert audit_resp.status_code == 200
     audit_data = audit_resp.json()
     assert audit_data["chain_valid"] is True
-    assert audit_data["verified_count"] == 2
+    assert audit_data["verified_count"] == 1
     assert len(audit_data["events"]) == 1
     assert audit_data["events"][0]["scope_id"] == "team-a"
+
+    # Spoofed/unissued action_id on /v1/outcomes must be rejected (404).
+    spoof_outcome = client.post(
+        "/v1/outcomes",
+        headers={"Authorization": f"Bearer {PROV_A}"},
+        json={
+            "action_id": "non-existent-action-id",
+            "session_id": "sa",
+            "agent_id": "agent-a",
+            "tool_name": "delete_file",
+            "status": "succeeded",
+        },
+    )
+    assert spoof_outcome.status_code == 404
 
     # Overview returns pending count + Nemotron status + metrics.
     ov = client.get("/v1/overview", headers={"Authorization": f"Bearer {REV_A}"}).json()
     assert ov["approvals"]["pending"] == 1
     assert ov["audit"]["chain_valid"] is True
+    assert ov["audit"]["verified_count"] == 1
     assert ov["ai_judge"]["model"] == DEFAULT_NVIDIA_MODEL
     assert ov["ai_judge"]["can_auto_allow"] is False
 
@@ -219,10 +234,101 @@ def test_reviewer_overview_audit_and_policy_endpoints_scoped_and_protected(
     assert pol["authorized_scopes"] == ["team-a"]
     assert "api_key" not in json.dumps(pol).lower()
 
-    # Console HTML uses rotating CSP nonce and safe DOM APIs only.
+    # Console HTML uses rotating script & style CSP nonces, zero unsafe-inline,
+    # zero inline style attributes, confirm guard, and safe DOM APIs only.
     html_resp = client.get("/console")
     assert html_resp.status_code == 200
+    csp = html_resp.headers["content-security-policy"]
     assert "Nemotron 3.5 Lightning" in html_resp.text
     assert "innerHTML" not in html_resp.text
     assert "localStorage" not in html_resp.text
-    assert "frame-ancestors 'none'" in html_resp.headers["content-security-policy"]
+    assert "unsafe-inline" not in csp
+    assert "style-src 'nonce-" in csp
+    assert "script-src 'nonce-" in csp
+    assert 'style="' not in html_resp.text
+    assert "confirmBar" in html_resp.text
+    assert "frame-ancestors 'none'" in csp
+
+
+def test_audit_outbox_durable_retry_and_bounded_tail_read(tmp_path):
+    from oversight.audit import AuditLogger
+
+    attempts = {"fail": True, "delivered": []}
+
+    class FlakySink:
+        def emit(self, record):
+            if attempts["fail"]:
+                raise RuntimeError("SIEM unreachable")
+            attempts["delivered"].append(record["action_id"])
+
+    log_path = tmp_path / "audit.jsonl"
+    logger = AuditLogger(str(log_path), audit_sink=FlakySink())
+    act1 = _action(action_id="a1", scope_id="team-a")
+    act2 = _action(action_id="a2", scope_id="team-a")
+    from oversight.models import OversightVerdict, RiskLevel
+
+    verdict = OversightVerdict(
+        action_id="a1",
+        decision=Decision.BLOCK,
+        risk_level=RiskLevel.CRITICAL,
+        reason="blocked",
+        evaluated_by="rules_engine",
+    )
+
+    # First delivery fails -> raises (fail-closed) AND persists in outbox.
+    with pytest.raises(RuntimeError, match="SIEM unreachable"):
+        logger.log(act1, verdict)
+    assert logger.outbox_pending_count() == 1
+
+    # SIEM recovers -> next event automatically drains outbox + delivers itself.
+    attempts["fail"] = False
+    logger.log(act2, verdict.model_copy(update={"action_id": "a2"}))
+    assert logger.outbox_pending_count() == 0
+    assert attempts["delivered"] == ["a1", "a2"]
+
+    # Cached chain status returns scoped counts accurately.
+    valid, count_a = logger.cached_chain_status(scopes=["team-a"])
+    valid_b, count_b = logger.cached_chain_status(scopes=["team-b"])
+    assert valid and count_a == 2
+    assert valid_b and count_b == 0
+
+
+def test_mcp_proxy_strict_provenance_fails_closed_on_taint_error():
+    from oversight.client import OversightClient, OversightClientError
+    from oversight.mcp_proxy import JSONRPC_ERR_OVERSIGHT_UNAVAILABLE, MCPSecurityProxy
+    from oversight.models import OversightVerdict, RiskLevel
+
+    class StubClient(OversightClient):
+        def __init__(self):
+            pass
+
+        def evaluate(self, **kwargs):
+            return OversightVerdict(
+                action_id="act-1",
+                decision=Decision.ALLOW,
+                risk_level=RiskLevel.LOW,
+                reason="ok",
+                evaluated_by="rules_engine",
+            )
+
+        def report_artifact(self, **kwargs):
+            raise OversightClientError("artifact endpoint down")
+
+        def report_outcome(self, **kwargs):
+            pass
+
+    proxy = MCPSecurityProxy(
+        client=StubClient(),
+        upstream_handler=lambda msg: {"jsonrpc": "2.0", "id": msg["id"], "result": {"data": "untrusted"}},
+        strict_provenance=True,
+    )
+    resp = proxy.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 9,
+            "method": "tools/call",
+            "params": {"name": "fetch_page", "arguments": {"id": 1}},
+        }
+    )
+    assert resp["error"]["code"] == JSONRPC_ERR_OVERSIGHT_UNAVAILABLE
+    assert "provenance" in resp["error"]["message"]

@@ -12,11 +12,12 @@ def build_console_html() -> Tuple[str, str]:
     - Reviewer token is kept strictly in JS memory (never cookies/localStorage/sessionStorage).
     - All API-sourced values are rendered via DOM textContent (never innerHTML).
     """
-    nonce = secrets.token_urlsafe(18)
+    script_nonce = secrets.token_urlsafe(18)
+    style_nonce = secrets.token_urlsafe(18)
     csp = (
         f"default-src 'self'; "
-        f"script-src 'nonce-{nonce}'; "
-        f"style-src 'unsafe-inline'; "
+        f"script-src 'nonce-{script_nonce}'; "
+        f"style-src 'nonce-{style_nonce}'; "
         f"connect-src 'self'; "
         f"img-src 'none'; "
         f"object-src 'none'; "
@@ -30,7 +31,7 @@ def build_console_html() -> Tuple[str, str]:
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Security Oversight — Control Plane</title>
-  <style>
+  <style nonce="{style_nonce}">
     :root {{
       color-scheme: dark;
       --bg: #080c13;
@@ -69,6 +70,33 @@ def build_console_html() -> Tuple[str, str]:
     }}
     .hidden {{ display: none !important; }}
     .mono {{ font-family: var(--mono); }}
+    .m0 {{ margin: 0; }}
+    .mt0 {{ margin-top: 0; }}
+    .mb-xs {{ margin-bottom: 0.45rem; }}
+    .mb-sm {{ margin-bottom: 0.5rem; }}
+    .mb-md {{ margin-bottom: 0.75rem; }}
+    .mb-lg {{ margin-bottom: 1rem; }}
+    .select-sm {{ padding: 0.42rem 0.6rem; font-size: 0.8rem; }}
+    .flex-between {{ display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; flex-wrap: wrap; }}
+    .flex-between-center {{ display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }}
+    .tool-heading {{ margin: 0; font-size: 1.15rem; }}
+    .reason-text {{ margin: 0.3rem 0 0.6rem; }}
+    .goal-text {{ margin: 0.3rem 0 0; }}
+    .soft-text {{ margin: 0.3rem 0 0; color: var(--text-soft); }}
+    .confirm-bar {{
+      margin-top: 0.65rem;
+      padding: 0.75rem 0.9rem;
+      border-radius: 8px;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      background: var(--warn-soft);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }}
+    .confirm-bar strong {{ color: #fde68a; font-size: 0.83rem; }}
+    .confirm-actions {{ display: flex; gap: 0.5rem; }}
 
     /* ---- Login ---- */
     .login-wrap {{
@@ -384,17 +412,26 @@ def build_console_html() -> Tuple[str, str]:
     /* ---- Progress bars ---- */
     .bar-list {{ display: flex; flex-direction: column; gap: 0.7rem; }}
     .bar-row-head {{ display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 0.25rem; color: var(--text-soft); }}
-    .bar-track {{
+    progress.bar-progress {{
+      width: 100%;
       height: 8px;
+      appearance: none;
+      -webkit-appearance: none;
+      border: 1px solid var(--border);
       border-radius: 999px;
       background: var(--bg-elev);
-      border: 1px solid var(--border);
       overflow: hidden;
+      display: block;
     }}
-    .bar-fill {{ height: 100%; border-radius: 999px; background: var(--accent); transition: width 0.25s; }}
-    .bar-fill.warn {{ background: var(--warn); }}
-    .bar-fill.ok {{ background: var(--ok); }}
-    .bar-fill.danger {{ background: var(--danger); }}
+    progress.bar-progress::-webkit-progress-bar {{ background: var(--bg-elev); border-radius: 999px; }}
+    progress.bar-progress::-webkit-progress-value {{ background: var(--accent); border-radius: 999px; }}
+    progress.bar-progress::-moz-progress-bar {{ background: var(--accent); border-radius: 999px; }}
+    progress.bar-progress.warn::-webkit-progress-value {{ background: var(--warn); }}
+    progress.bar-progress.warn::-moz-progress-bar {{ background: var(--warn); }}
+    progress.bar-progress.ok::-webkit-progress-value {{ background: var(--ok); }}
+    progress.bar-progress.ok::-moz-progress-bar {{ background: var(--ok); }}
+    progress.bar-progress.danger::-webkit-progress-value {{ background: var(--danger); }}
+    progress.bar-progress.danger::-moz-progress-bar {{ background: var(--danger); }}
 
     /* ---- Approvals Master-Detail ---- */
     .toolbar {{
@@ -657,8 +694,8 @@ def build_console_html() -> Tuple[str, str]:
       </nav>
 
       <div class="sidebar-foot">
-        <label class="field-label" for="autoRefreshSelect" style="margin:0;">Auto-refresh</label>
-        <select id="autoRefreshSelect" class="input" style="padding:0.42rem 0.6rem;font-size:0.8rem;">
+        <label class="field-label m0" for="autoRefreshSelect">Auto-refresh</label>
+        <select id="autoRefreshSelect" class="input select-sm">
           <option value="0">Off</option>
           <option value="5000">Every 5 seconds</option>
           <option value="15000" selected>Every 15 seconds</option>
@@ -684,7 +721,7 @@ def build_console_html() -> Tuple[str, str]:
       </header>
 
       <main class="content">
-        <div id="globalError" class="error-banner hidden" style="margin-bottom:1rem;"></div>
+        <div id="globalError" class="error-banner hidden mb-lg"></div>
 
         <!-- Overview View -->
         <section id="view-overview">
@@ -717,7 +754,7 @@ def build_console_html() -> Tuple[str, str]:
                 <span>AI Semantic Judge</span>
                 <span id="judgeStatusBadge" class="badge warn">Disabled</span>
               </div>
-              <div class="inspector-grid" style="margin-top:0;">
+              <div class="inspector-grid mt0">
                 <div>
                   <div class="kv-label">Provider</div>
                   <div id="judgeProvider" class="kv-val mono">—</div>
@@ -785,7 +822,7 @@ def build_console_html() -> Tuple[str, str]:
             <span id="integrityBadge" class="badge ok">Verified</span>
           </div>
           <div class="card">
-            <div class="toolbar" style="margin-bottom:0.75rem;">
+            <div class="toolbar mb-md">
               <input id="auditSearch" class="input search-input" type="search" placeholder="Filter events by type, tool, actor, ID..." />
               <span id="auditCountLabel" class="topbar-sub"></span>
             </div>
@@ -801,7 +838,7 @@ def build_console_html() -> Tuple[str, str]:
                 <span>Policy Posture</span>
                 <span id="policyVersionBadge" class="badge info">v—</span>
               </div>
-              <div class="inspector-grid" style="margin-top:0;">
+              <div class="inspector-grid mt0">
                 <div>
                   <div class="kv-label">Max Actions / Min</div>
                   <div id="polMaxRpm" class="kv-val mono">—</div>
@@ -825,7 +862,7 @@ def build_console_html() -> Tuple[str, str]:
                 <span>AI Judge Integration</span>
                 <span id="polJudgeBadge" class="badge warn">Disabled</span>
               </div>
-              <div class="inspector-grid" style="margin-top:0;">
+              <div class="inspector-grid mt0">
                 <div>
                   <div class="kv-label">Provider</div>
                   <div id="polJudgeProvider" class="kv-val mono">—</div>
@@ -851,7 +888,7 @@ def build_console_html() -> Tuple[str, str]:
               <div class="card-title"><span>Blocked Tools</span></div>
               <div id="polBlockedTools" class="chips"></div>
               <div class="inspector-section">
-                <div class="kv-label" style="margin-bottom:0.45rem;">Explicitly Allowlisted Tools</div>
+                <div class="kv-label mb-xs">Explicitly Allowlisted Tools</div>
                 <div id="polAllowedTools" class="chips"></div>
               </div>
             </div>
@@ -859,7 +896,7 @@ def build_console_html() -> Tuple[str, str]:
               <div class="card-title"><span>Allowed HTTPS Egress Domains</span></div>
               <div id="polDomains" class="chips"></div>
               <div class="inspector-section">
-                <div class="kv-label" style="margin-bottom:0.45rem;">Outbound Action Types</div>
+                <div class="kv-label mb-xs">Outbound Action Types</div>
                 <div id="polOutboundTypes" class="chips"></div>
               </div>
             </div>
@@ -867,10 +904,10 @@ def build_console_html() -> Tuple[str, str]:
 
           <div class="card">
             <div class="card-title"><span>High-Risk Tools &amp; Action Types</span></div>
-            <div id="polHighRiskTools" class="chips" style="margin-bottom:0.7rem;"></div>
+            <div id="polHighRiskTools" class="chips mb-md"></div>
             <div id="polHighRiskTypes" class="chips"></div>
             <div class="inspector-section">
-              <div class="card-title" style="margin-bottom:0.5rem;"><span>Explicit Policy Rules</span></div>
+              <div class="card-title mb-sm"><span>Explicit Policy Rules</span></div>
               <div id="polRulesWrap" class="table-wrap"></div>
             </div>
           </div>
@@ -881,7 +918,7 @@ def build_console_html() -> Tuple[str, str]:
 
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
-  <script nonce="{nonce}">
+  <script nonce="{script_nonce}">
     (() => {{
       let activeToken = "";
       let activeView = "overview";
@@ -1102,12 +1139,12 @@ def build_console_html() -> Tuple[str, str]:
           const head = el("div", "bar-row-head");
           head.appendChild(el("span", "", label));
           head.appendChild(el("span", "mono", String(val)));
-          const track = el("div", "bar-track");
-          const fill = el("div", "bar-fill " + cls);
-          fill.style.width = (total > 0 ? Math.max(val > 0 ? 4 : 0, Math.round((val / total) * 100)) : 0) + "%";
-          track.appendChild(fill);
+          const prog = document.createElement("progress");
+          prog.className = "bar-progress " + cls;
+          prog.max = 100;
+          prog.value = total > 0 ? Math.round((val / total) * 100) : 0;
           row.appendChild(head);
-          row.appendChild(track);
+          row.appendChild(prog);
           barsWrap.appendChild(row);
         }}
 
@@ -1131,17 +1168,9 @@ def build_console_html() -> Tuple[str, str]:
           return;
         }}
         const card = el("div", "card");
-        const head = el("div", "");
-        head.style.display = "flex";
-        head.style.justifyContent = "space-between";
-        head.style.alignItems = "flex-start";
-        head.style.gap = "0.75rem";
-        head.style.flexWrap = "wrap";
-
+        const head = el("div", "flex-between");
         const titleWrap = el("div");
-        const h3 = el("h3", "mono", item.tool_name);
-        h3.style.margin = "0";
-        h3.style.fontSize = "1.15rem";
+        const h3 = el("h3", "mono tool-heading", item.tool_name);
         titleWrap.appendChild(h3);
         titleWrap.appendChild(el("div", "topbar-sub", "Action type: " + item.action_type + " · Scope: " + item.scope_id));
 
@@ -1185,8 +1214,7 @@ def build_console_html() -> Tuple[str, str]:
 
         const reasonSec = el("div", "inspector-section");
         reasonSec.appendChild(el("div", "kv-label", "Why Review Was Triggered"));
-        const reasonP = el("p", "", item.reason || "—");
-        reasonP.style.margin = "0.3rem 0 0.6rem";
+        const reasonP = el("p", "reason-text", item.reason || "—");
         reasonSec.appendChild(reasonP);
         if (Array.isArray(item.matched_rules) && item.matched_rules.length > 0) {{
           const ruleChips = el("div", "chips");
@@ -1197,16 +1225,12 @@ def build_console_html() -> Tuple[str, str]:
 
         const goalSec = el("div", "inspector-section");
         goalSec.appendChild(el("div", "kv-label", "Redacted User Goal"));
-        const goalP = el("p", "", item.user_goal || "—");
-        goalP.style.margin = "0.3rem 0 0";
+        const goalP = el("p", "goal-text", item.user_goal || "—");
         goalSec.appendChild(goalP);
         card.appendChild(goalSec);
 
         const argsSec = el("div", "inspector-section");
-        const argsHead = el("div");
-        argsHead.style.display = "flex";
-        argsHead.style.justifyContent = "space-between";
-        argsHead.style.alignItems = "center";
+        const argsHead = el("div", "flex-between-center");
         argsHead.appendChild(el("div", "kv-label", "Redacted Arguments (secrets masked)"));
         const formattedArgs = JSON.stringify(item.arguments, null, 2);
         const copyArgsBtn = el("button", "btn btn-ghost btn-xs", "Copy JSON");
@@ -1226,26 +1250,63 @@ def build_console_html() -> Tuple[str, str]:
           noteInput.type = "text";
           noteInput.maxLength = 1024;
           noteInput.placeholder = "Optional reviewer justification note...";
+
+          const confirmWrap = el("div", "confirm-bar hidden");
+          confirmWrap.id = "confirmBar";
+          const confirmMsg = el("strong", "", "");
+          const confirmActions = el("div", "confirm-actions");
+          const confirmYesBtn = el("button", "btn btn-approve btn-xs", "Confirm");
+          confirmYesBtn.type = "button";
+          const confirmCancelBtn = el("button", "btn btn-ghost btn-xs", "Cancel");
+          confirmCancelBtn.type = "button";
+          let pendingChoice = null;
+          confirmCancelBtn.addEventListener("click", () => {{
+            pendingChoice = null;
+            confirmWrap.classList.add("hidden");
+          }});
+          confirmYesBtn.addEventListener("click", () => {{
+            if (pendingChoice) submitDecision(item.approval_id, pendingChoice, noteInput.value);
+          }});
+          confirmActions.appendChild(confirmYesBtn);
+          confirmActions.appendChild(confirmCancelBtn);
+          confirmWrap.appendChild(confirmMsg);
+          confirmWrap.appendChild(confirmActions);
+
+          function requestDecision(choice, forceConfirm) {{
+            const isHighRisk = item.risk_level === "high" || item.risk_level === "critical";
+            if (forceConfirm || isHighRisk) {{
+              pendingChoice = choice;
+              confirmMsg.textContent = "Confirm " + choice.toUpperCase() + " for " + item.tool_name + " (" + item.risk_level + " risk)?";
+              confirmYesBtn.className = "btn btn-xs " + (choice === "approve" ? "btn-approve" : "btn-deny");
+              confirmYesBtn.textContent = choice === "approve" ? "Confirm Approve" : "Confirm Deny";
+              confirmWrap.classList.remove("hidden");
+              return;
+            }}
+            submitDecision(item.approval_id, choice, noteInput.value);
+          }}
+
           const approveBtn = el("button", "btn btn-approve", "Approve (A)");
           approveBtn.id = "approveActionBtn";
           approveBtn.type = "button";
-          approveBtn.addEventListener("click", () => submitDecision(item.approval_id, "approve", noteInput.value));
+          approveBtn.addEventListener("click", () => requestDecision("approve", false));
           const denyBtn = el("button", "btn btn-deny", "Deny (D)");
           denyBtn.id = "denyActionBtn";
           denyBtn.type = "button";
-          denyBtn.addEventListener("click", () => submitDecision(item.approval_id, "deny", noteInput.value));
+          denyBtn.addEventListener("click", () => requestDecision("deny", false));
           bar.appendChild(noteInput);
           bar.appendChild(approveBtn);
           bar.appendChild(denyBtn);
           actSec.appendChild(bar);
+          actSec.appendChild(confirmWrap);
+          card.dataset.requestDecision = "true";
+          pane._requestDecision = requestDecision;
         }} else {{
+          pane._requestDecision = null;
           actSec.appendChild(el("div", "kv-label", "Decision Record"));
           const summary = item.reviewer_id
             ? ("Decided by " + item.reviewer_id + " at " + formatTime(item.decided_at) + (item.reviewer_note ? (" — " + item.reviewer_note) : ""))
             : ("Current status: " + item.status);
-          const p = el("p", "", summary);
-          p.style.margin = "0.3rem 0 0";
-          p.style.color = "var(--text-soft)";
+          const p = el("p", "soft-text", summary);
           actSec.appendChild(p);
         }}
         card.appendChild(actSec);
@@ -1494,12 +1555,11 @@ def build_console_html() -> Tuple[str, str]:
         const key = e.key.toLowerCase();
         if (key === "r") {{
           refreshActiveView();
-        }} else if (key === "a" && activeView === "approvals" && selectedApprovalId) {{
-          const approveBtn = document.getElementById("approveActionBtn");
-          if (approveBtn) approveBtn.click();
-        }} else if (key === "d" && activeView === "approvals" && selectedApprovalId) {{
-          const denyBtn = document.getElementById("denyActionBtn");
-          if (denyBtn) denyBtn.click();
+        }} else if ((key === "a" || key === "d") && activeView === "approvals" && selectedApprovalId) {{
+          const pane = document.getElementById("inspectorPane");
+          if (pane && typeof pane._requestDecision === "function") {{
+            pane._requestDecision(key === "a" ? "approve" : "deny", true);
+          }}
         }}
       }});
     }})();

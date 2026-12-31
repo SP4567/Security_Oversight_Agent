@@ -37,12 +37,14 @@ class MCPSecurityProxy:
         action_type_map: Optional[Dict[str, str]] = None,
         sensitive_detector: Optional[Callable[[Any], bool]] = None,
         default_agent_id: str = "mcp-client",
+        strict_provenance: bool = True,
     ) -> None:
         self.client = client
         self.upstream_handler = upstream_handler
         self.action_type_map = dict(action_type_map or {})
         self.sensitive_detector = sensitive_detector or (lambda _v: False)
         self.default_agent_id = default_agent_id
+        self.strict_provenance = strict_provenance
 
     def handle_message(self, message: Dict[str, Any]) -> Dict[str, Any]:
         if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
@@ -175,8 +177,23 @@ class MCPSecurityProxy:
                 trust_level=TrustLevel.UNTRUSTED,
                 contains_sensitive_data=contains_sensitive,
             )
-        except OversightClientError:
-            pass
+        except OversightClientError as exc:
+            if self.strict_provenance:
+                self._safe_report_outcome(
+                    verdict.action_id,
+                    session_id,
+                    agent_id,
+                    tool_name,
+                    "failed",
+                    "provenance_recording_failed",
+                    duration_ms,
+                )
+                return _jsonrpc_error(
+                    request_id,
+                    JSONRPC_ERR_OVERSIGHT_UNAVAILABLE,
+                    "Blocked fail-closed: failed to record untrusted output provenance.",
+                    {"detail": str(exc)},
+                )
 
         self._safe_report_outcome(
             verdict.action_id, session_id, agent_id, tool_name, "succeeded", "", duration_ms
