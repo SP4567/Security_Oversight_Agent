@@ -21,6 +21,19 @@ def _prompt_if_missing(env_name: str, label: str) -> str:
     return input(f"Paste {label}: ").strip()
 
 
+def _post_json(
+    client: httpx.Client, path: str, headers: dict, payload: dict
+) -> dict:
+    resp = client.post(path, headers=headers, json=payload)
+    if resp.status_code >= 400:
+        try:
+            detail = resp.json().get("detail", resp.text)
+        except ValueError:
+            detail = resp.text
+        raise RuntimeError(f"POST {path} failed with HTTP {resp.status_code}: {detail}")
+    return resp.json()
+
+
 def main() -> int:
     prov_token = _prompt_if_missing("PROVIDER_TOKEN", "PROVIDER_TOKEN")
     rev_token = _prompt_if_missing("REVIEWER_TOKEN", "REVIEWER_TOKEN")
@@ -37,10 +50,11 @@ def main() -> int:
         print("2. /readyz  ->", client.get("/readyz").json())
 
         # 2. Hard BLOCK check
-        blocked = client.post(
+        blocked = _post_json(
+            client,
             "/v1/evaluate",
-            headers=prov,
-            json={
+            prov,
+            {
                 "session_id": "smoke-1",
                 "agent_id": "smoke-agent",
                 "tool_name": "run_shell",
@@ -48,7 +62,7 @@ def main() -> int:
                 "arguments": {"command": "rm -rf /"},
                 "user_goal": "cleanup",
             },
-        ).json()
+        )
         print("3. BLOCK    ->", blocked["decision"], "|", blocked["matched_rules"])
         assert blocked["decision"] == "block"
 
@@ -61,16 +75,17 @@ def main() -> int:
             "arguments": {"path": "build/cache.tmp"},
             "user_goal": "remove old build cache",
         }
-        asked = client.post("/v1/evaluate", headers=prov, json=ask_body).json()
+        asked = _post_json(client, "/v1/evaluate", prov, ask_body)
         approval_id = asked["approval_id"]
         print("4. ASK      ->", asked["decision"], "| approval_id=", approval_id)
         assert asked["decision"] == "ask" and approval_id
 
         # 4. Create one extra pending item so you can inspect it live in /console
-        pending_for_ui = client.post(
+        pending_for_ui = _post_json(
+            client,
             "/v1/evaluate",
-            headers=prov,
-            json={
+            prov,
+            {
                 "session_id": "smoke-ui",
                 "agent_id": "ui-demo-agent",
                 "tool_name": "delete_file",
@@ -78,29 +93,28 @@ def main() -> int:
                 "arguments": {"path": "logs/old-2026.log"},
                 "user_goal": "clean expired logs (review in console)",
             },
-        ).json()
+        )
         print("5. UI ITEM  -> pending approval_id=", pending_for_ui["approval_id"])
 
         # 5. Reviewer approves first item
-        decided = client.post(
+        decided = _post_json(
+            client,
             f"/v1/approvals/{approval_id}/decide",
-            headers=rev,
-            json={"decision": "approve", "note": "Smoke test approved"},
+            rev,
+            {"decision": "approve", "note": "Smoke test approved"},
         )
-        decided.raise_for_status()
-        print("6. DECIDE   ->", decided.json()["status"])
+        print("6. DECIDE   ->", decided["status"])
 
         # 6. Provider claims single-use token
-        claimed = client.post(f"/v1/approvals/{approval_id}/claim", headers=prov)
-        claimed.raise_for_status()
-        approval_token = claimed.json()["approval_token"]
+        claimed = _post_json(
+            client, f"/v1/approvals/{approval_id}/claim", prov, {}
+        )
+        approval_token = claimed["approval_token"]
         print("7. CLAIM    -> token received (single-use)")
 
         # 7. Retry with token -> ALLOW
         retry_headers = {**prov, "X-Oversight-Approval-Token": approval_token}
-        allowed = client.post(
-            "/v1/evaluate", headers=retry_headers, json=ask_body
-        ).json()
+        allowed = _post_json(client, "/v1/evaluate", retry_headers, ask_body)
         print("8. ALLOW    ->", allowed["decision"], "| by=", allowed["evaluated_by"])
         assert allowed["decision"] == "allow"
 
@@ -110,7 +124,9 @@ def main() -> int:
         assert replay.status_code == 403
 
         # 9. Reviewer dashboard APIs
-        ov = client.get("/v1/overview", headers=rev).json()
+        ov_resp = client.get("/v1/overview", headers=rev)
+        ov_resp.raise_for_status()
+        ov = ov_resp.json()
         print(
             "10. OVERVIEW -> pending=",
             ov["approvals"]["pending"],

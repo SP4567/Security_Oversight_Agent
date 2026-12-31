@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Dict, List, Literal, Optional, Tuple
 from uuid import uuid4
 
+from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
@@ -336,6 +337,8 @@ def create_app(
     jwt_auth: Optional[JWTAuthenticator] = None,
     enable_console: Optional[bool] = None,
 ) -> FastAPI:
+    if oversight is None:
+        load_dotenv(override=False)
     active_jwt = jwt_auth if jwt_auth is not None else JWTAuthenticator.from_env()
     if token_scopes is not None:
         scopes = token_scopes

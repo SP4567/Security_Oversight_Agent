@@ -4,7 +4,25 @@ The project provides a fail-closed Python policy sidecar for agent tool calls. I
 is a policy decision point, not an execution sandbox: every tool provider must
 call it before performing a side effect and must stop on errors or `ask`.
 
-## Run the sidecar
+## Quick start (local Windows PowerShell, no Docker)
+
+Run the starter script to generate fresh CSPRNG session tokens, enable the reviewer console at `http://127.0.0.1:8080/console`, and optionally enable **Nemotron 3.5 Lightning** (`nvidia/nemotron-3.5-lightning-30b-a3b`) with a hidden key prompt (never echoed or written to disk):
+
+```powershell
+pip install -r requirements.txt pytest
+.\start_local.ps1
+```
+
+In a second PowerShell window, run the end-to-end live smoke test (prompts for the printed `PROVIDER_TOKEN` and `REVIEWER_TOKEN`) or the automated test suite:
+
+```powershell
+python smoke_test.py
+python -m pytest
+```
+
+Alternatively, copy `.env.example` to a local gitignored `.env` file and set `NVIDIA_API_KEY`, `SECURITY_OVERSIGHT_JUDGE_PROVIDER=nvidia`, and `SECURITY_OVERSIGHT_ENABLE_REMOTE_JUDGE=true`—`create_app()` loads `.env` automatically with `override=False` so shell or secret-manager variables always take precedence.
+
+## Run the sidecar (manual / deployment)
 
 Install `requirements.txt`, then configure a long, unique bearer token for each
 workspace or tenant. The token-to-scope mapping is JSON; keep it in a secret
